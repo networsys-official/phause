@@ -18,3 +18,25 @@ export async function login(input: LoginInput) {
 
   return result;
 }
+
+export async function requestPasswordReset(email: string) {
+  const response = await fetch("/api/auth/forgot-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+
+  const result = await response.json().catch(() => null);
+  const message = result?.message || result?.error;
+  const errorMessage = Array.isArray(message)
+    ? message.join(" ")
+    : typeof message === "string"
+      ? message
+      : "We couldn't send a reset link. Please try again.";
+
+  if (!response.ok || result?.success === false || result?.error) {
+    throw new Error(errorMessage);
+  }
+
+  return result;
+}

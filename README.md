@@ -2,17 +2,16 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+Start the local PostgreSQL database and apply its migrations before starting the development server:
 
 ```bash
+docker compose up -d db
+npx prisma migrate deploy
+npx prisma db seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
+
+The database is available at `localhost:5432` for local development. Docker Compose publishes it only on the local machine.
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 

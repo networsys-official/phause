@@ -144,7 +144,7 @@ function LoginForm() {
           </label>
 
           <div className="flex items-center justify-between text-sm text-slate-400">
-            <Link href="/auth/reset-password" className="transition hover:text-cyan-300">Forgot password?</Link>
+            <Link href="/forgot-password" className="transition hover:text-cyan-300">Forgot password?</Link>
             <Link href="/auth/register" className="transition hover:text-cyan-300">Create account</Link>
           </div>
 

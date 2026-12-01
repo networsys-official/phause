@@ -83,6 +83,12 @@ type ModalStatus =
   | "resending"
   | "success";
 
+function sanitizeOrganisationName(value: string) {
+  return value
+    .replace(/[^\p{L}\p{M}\p{N} ]/gu, "")
+    .replace(/ {2,}/g, " ");
+}
+
 function extractAuthToken(value: unknown): string | null {
   if (!value || typeof value !== "object") {
     return null;
@@ -317,6 +323,12 @@ export default function RegistrationModal({
     if (!form.organisationName.trim()) {
       nextErrors.organisationName =
         "Enter your organisation name.";
+    } else if (!/^[\p{L}\p{M}\p{N} ]+$/u.test(form.organisationName.trim())) {
+      nextErrors.organisationName =
+        "Use letters, numbers and spaces only.";
+    } else if (!/^[\p{L}\p{M} ]+$/u.test(form.organisationName.trim())) {
+      nextErrors.organisationName =
+        "Use letters and spaces only.";
     }
 
     if (
@@ -595,9 +607,15 @@ const handleResendOtp = async () => {
           name={name}
           type={type}
           value={String(form[name])}
-          onChange={(event) =>
-            updateField(name, event.target.value)
-          }
+          onChange={(event) => {
+            const value = event.target.value;
+            updateField(
+              name,
+              name === "organisationName"
+                ? sanitizeOrganisationName(value)
+                : value
+            );
+          }}
           placeholder={placeholder}
           autoComplete={
             name === "email"
