@@ -68,7 +68,7 @@ export function hasCmsRequestAccess(headers: Headers | Record<string, string | u
   );
 
   const cookieHeader = headerRecord.get("cookie") ?? "";
-  const sessionCookie = /(?:__Secure-|__Host-)?next-auth\.session-token/i.test(cookieHeader);
+  const sessionCookie = /(?:__Secure-|__Host-)?(?:next-auth|authjs)\.session-token/i.test(cookieHeader);
   const host = headerRecord.get("host") ?? headerRecord.get("x-forwarded-host") ?? "";
   const configuredToken = process.env.CMS_PUBLIC_TOKEN;
 
