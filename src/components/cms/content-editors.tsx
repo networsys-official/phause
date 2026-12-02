@@ -556,9 +556,7 @@ export function SeoEditor({ entries }: { entries: SeoEntry[] }) {
   );
 }
 
-export function MediaEditor({ media }: { media: MediaRecord[] }) {
-  return <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-6"><h2 className="text-xl font-bold text-white">Media</h2><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{media.map((item) => <div key={item.id} className="rounded-xl border border-white/10 bg-slate-950 p-3"><div className="font-semibold text-white">{item.title}</div><div className="mt-1 truncate text-xs text-cyan-300">{item.url}</div></div>)}</div></div>;
-}
+export { MediaEditor } from "@/components/cms/media-editor";
 
 export function SettingsEditor({ settings }: { settings: Array<{ id: string; key: string; slug: string; value: string; status: string; version: number }> }) {
   const [rows, setRows] = useState(settings);

@@ -45,7 +45,7 @@ export const STUDIO_VALID_ROUTES = new Set([
 
 export const STUDIO_PAGE_ACTIONS: Record<string, StudioPageAction[]> = {
   "/studio/media": [
-    { label: "Upload Media", href: "/studio/media" },
+    { label: "Upload Media", href: "/studio/media?view=upload" },
     { label: "Bulk Upload", href: "/studio/media?view=bulk" },
     { label: "Import Assets", href: "/studio/media?view=import" },
   ],
