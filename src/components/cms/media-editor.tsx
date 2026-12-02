@@ -69,9 +69,13 @@ export function MediaEditor({ media }: { media: MediaRecord[] }) {
   const [items, setItems] = useState<MediaRecord[]>(media);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
-  const [panel, setPanel] = useState<"none" | "upload" | "import">(
-    view === "import" ? "import" : view === "upload" || view === "bulk" ? "upload" : "none",
-  );
+  type PanelName = "none" | "upload" | "import";
+  const viewPanel: PanelName = view === "import" ? "import" : view === "upload" || view === "bulk" ? "upload" : "none";
+  const [panelChoice, setPanelChoice] = useState<{ view: string | null; panel: PanelName } | null>(null);
+  const panel: PanelName = panelChoice && panelChoice.view === view ? panelChoice.panel : viewPanel;
+  function setPanel(next: PanelName) {
+    setPanelChoice({ view, panel: next });
+  }
   const [importText, setImportText] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -79,11 +83,6 @@ export function MediaEditor({ media }: { media: MediaRecord[] }) {
   const [manualLink, setManualLink] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState({ title: "", altText: "", caption: "" });
-
-  useEffect(() => {
-    if (view === "import") setPanel("import");
-    else if (view === "upload" || view === "bulk") setPanel("upload");
-  }, [view]);
 
   useEffect(() => {
     if (!message) return;
