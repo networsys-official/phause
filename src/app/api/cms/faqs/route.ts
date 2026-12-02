@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireCmsWriteAccess } from "@/features/cms/cms-write-access";
 import { revalidateCmsState } from "@/features/cms/cms-revalidation";
+import { friendlyDbError } from "@/lib/db-errors";
 
 import { prisma } from "@/infrastructure/database/prisma";
 
@@ -59,12 +60,12 @@ export async function GET() {
 		},
 	});
 
-    return NextResponse.json({ success: true, items: faqs });
+	return NextResponse.json({ success: true, items: faqs });
 }
 
 export async function POST(request: NextRequest) {
-  const accessError = await requireCmsWriteAccess(request);
-  if (accessError) return accessError;
+	const accessError = await requireCmsWriteAccess(request);
+	if (accessError) return accessError;
 
 	try {
 		const payload = await request.json();
@@ -91,20 +92,14 @@ export async function POST(request: NextRequest) {
 		revalidateCmsState();
 		return NextResponse.json({ success: true, item, items });
 	} catch (error) {
-		return NextResponse.json(
-			{
-				success: false,
-				message:
-					error instanceof Error ? error.message : "Unable to create FAQ",
-			},
-			{ status: 400 }
-		);
+		const friendly = friendlyDbError(error, "FAQ");
+		return NextResponse.json({ success: false, message: friendly.message }, { status: friendly.status });
 	}
 }
 
 export async function PUT(request: NextRequest) {
-  const accessError = await requireCmsWriteAccess(request);
-  if (accessError) return accessError;
+	const accessError = await requireCmsWriteAccess(request);
+	if (accessError) return accessError;
 
 	try {
 		const payload = await request.json();
@@ -133,20 +128,14 @@ export async function PUT(request: NextRequest) {
 		revalidateCmsState();
 		return NextResponse.json({ success: true, item, items });
 	} catch (error) {
-		return NextResponse.json(
-			{
-				success: false,
-				message:
-					error instanceof Error ? error.message : "Unable to update FAQ",
-			},
-			{ status: 400 }
-		);
+		const friendly = friendlyDbError(error, "FAQ");
+		return NextResponse.json({ success: false, message: friendly.message }, { status: friendly.status });
 	}
 }
 
 export async function DELETE(request: NextRequest) {
-  const accessError = await requireCmsWriteAccess(request);
-  if (accessError) return accessError;
+	const accessError = await requireCmsWriteAccess(request);
+	if (accessError) return accessError;
 
 	try {
 		const payload = await request.json();
@@ -161,13 +150,7 @@ export async function DELETE(request: NextRequest) {
 		const items = await prisma.faq.findMany({ orderBy: { createdAt: "desc" } });
 		return NextResponse.json({ success: true, items });
 	} catch (error) {
-		return NextResponse.json(
-			{
-				success: false,
-				message:
-					error instanceof Error ? error.message : "Unable to delete FAQ",
-			},
-			{ status: 400 }
-		);
+		const friendly = friendlyDbError(error, "FAQ");
+		return NextResponse.json({ success: false, message: friendly.message }, { status: friendly.status });
 	}
 }

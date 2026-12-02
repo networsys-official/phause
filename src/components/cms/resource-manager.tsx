@@ -12,6 +12,18 @@ function slugifyResourceValue(value: string) {
     .replace(/^-+|-+$/g, "");
 }
 
+function friendlySaveError(message: string, itemName: string) {
+  const name = itemName.toLowerCase();
+  if (/unique constraint|already exists/i.test(message)) {
+    return `This ${name} already exists. Please change the wording and try again.`;
+  }
+  if (/invalid .*invocation/i.test(message)) {
+    return `We couldn't save this ${name}. Please check the details and try again.`;
+  }
+  return message;
+}
+
+
 export type ResourceField = {
   key: string;
   label: string;
@@ -149,7 +161,7 @@ export function SimpleCmsResourceManager({
       }
       setMessage("✅ Resource deleted");
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "❌ Delete failed");
+      setError(deleteError instanceof Error ? friendlySaveError(deleteError.message, itemName) : "❌ Delete failed");
     }
   }
 
@@ -188,7 +200,7 @@ export function SimpleCmsResourceManager({
       setEditingId(null);
       setMessage(editingId ? "✅ Resource updated" : "✅ Resource created");
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "❌ Save failed");
+      setError(friendlySaveError(saveError instanceof Error ? saveError.message : "❌ Save failed", itemName));
     } finally {
       setIsSaving(false);
     }
@@ -603,7 +615,7 @@ export function GenericCmsResourceCreator() {
       setTitle("");
       setSlug("");
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "❌ Save failed");
+      setError(requestError instanceof Error ? friendlySaveError(requestError.message, selected) : "❌ Save failed");
     }
   }
 
