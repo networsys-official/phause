@@ -55,7 +55,7 @@ export function SimpleCmsResourceManager({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isSaving] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [page, setPage] = useState(1);
@@ -141,6 +141,37 @@ export function SimpleCmsResourceManager({
       setMessage("✅ Resource deleted");
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "❌ Delete failed");
+    }
+  }
+
+  async function handleSave(event: { preventDefault: () => void }) {
+    event.preventDefault();
+    setError(null);
+    setMessage(null);
+    setIsSaving(true);
+
+    try {
+      const response = await fetch(endpoint, {
+        method: editingId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editingId ? { ...draft, id: editingId } : draft),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data?.message ?? "Save failed");
+      }
+
+      if (Array.isArray(data?.items)) {
+        setLocalItems(data.items);
+      }
+      setDraft(emptyDraft);
+      setEditingId(null);
+      setMessage(editingId ? "✅ Resource updated" : "✅ Resource created");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "❌ Save failed");
+    } finally {
+      setIsSaving(false);
     }
   }
 
@@ -313,11 +344,11 @@ export function SimpleCmsResourceManager({
                     </tr>
                   </thead>
                   <tbody>
-                    {paginatedItems.map((item) => {
+                    {paginatedItems.map((item, index) => {
                       const label = item.title || item.question || item.name || "Untitled";
                       const status = String(item.status ?? "DRAFT").toUpperCase();
                       return (
-                        <tr key={item.id} className="border-b border-slate-800/80 hover:bg-slate-900/50">
+                        <tr key={item.id ?? item.slug ?? index} className="border-b border-slate-800/80 hover:bg-slate-900/50">
                           <td className="px-4 py-3">
                             <div className="font-medium text-white">{label}</div>
                           </td>
@@ -367,8 +398,7 @@ export function SimpleCmsResourceManager({
 
         <form
           id="create-resource-form"
-          action="/api/cms/services"
-          method="post"
+          onSubmit={handleSave}
           className="rounded-[28px] border border-slate-800 bg-[#0b1218]/85 p-6"
         >
           <h3 className="text-xl font-semibold text-white">{editingId ? "Edit" : "Create"} {itemName}</h3>
