@@ -66,25 +66,23 @@ function cleanLink(raw: string) {
   return raw;
 }
 
-function shortLink(link: string) {
-  return link.length > 45 ? `${link.slice(0, 42)}...` : link;
+function dataUrlToFile(raw: string, index: number): File | null {
+  const match = /^data:(image\/(?:png|jpe?g|webp|gif));base64,([A-Za-z0-9+/=_\s-]+)$/i.exec(raw.trim());
+  if (!match) return null;
+  try {
+    const type = match[1].toLowerCase().replace("image/jpg", "image/jpeg");
+    const binary = atob(match[2].replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/"));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    const ext = type.split("/")[1].replace("jpeg", "jpg");
+    return new File([bytes], `pasted-image-${index}.${ext}`, { type });
+  } catch {
+    return null;
+  }
 }
 
-async function resolveImage(
-  link: string,
-): Promise<{ ok: true; imageUrl: string; mimeType: string } | { ok: false; message: string }> {
-  try {
-    const response = await fetch("/api/media/resolve", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: link }),
-    });
-    const data = (await response.json().catch(() => ({}))) as { imageUrl?: string; mimeType?: string; message?: string };
-    if (response.ok && data.imageUrl && data.mimeType) return { ok: true, imageUrl: data.imageUrl, mimeType: data.mimeType };
-    return { ok: false, message: data.message ?? "could not be read. Please check the link and try again." };
-  } catch {
-    return { ok: false, message: "could not be checked. Check your internet connection and try again." };
-  }
+function shortLink(link: string) {
+  return link.length > 45 ? `${link.slice(0, 42)}...` : link;
 }
 
 async function mediaRequest(method: string, body: Record<string, unknown>) {
@@ -199,22 +197,34 @@ export function MediaEditor({ media }: { media: MediaRecord[] }) {
     let added = 0;
     const problems: string[] = [];
 
+    const dataFiles: File[] = [];
+    const webLinks: string[] = [];
     for (const rawLink of links) {
-      let link = cleanLink(rawLink);
+      if (/^data:/i.test(rawLink.trim())) {
+        const file = dataUrlToFile(rawLink, dataFiles.length + 1);
+        if (file) dataFiles.push(file);
+        else problems.push(`"${shortLink(rawLink)}" is not a PNG, JPG, WebP or GIF image. Use "Upload images" instead.`);
+      } else {
+        webLinks.push(rawLink);
+      }
+    }
+    if (dataFiles.length) {
+      await uploadFiles(dataFiles);
+      setBusy(true);
+      added += dataFiles.length;
+    }
+
+    for (const rawLink of webLinks) {
+      const link = cleanLink(rawLink);
       const label = shortLink(rawLink);
       if (!/^https?:\/\//i.test(link)) {
         problems.push(`"${label}" is not a web link. Paste the full address starting with https://`);
         continue;
       }
-      let mimeType = guessType(link);
+      const mimeType = guessType(link);
       if (!mimeType) {
-        const found = await resolveImage(link);
-        if (!found.ok) {
-          problems.push(`"${label}" ${found.message}`);
-          continue;
-        }
-        link = found.imageUrl;
-        mimeType = found.mimeType;
+        problems.push(`"${label}" is not a direct image link. Right-click the image, choose "Copy image address", and paste that instead. It should end in .png, .jpg, .webp or .gif.`);
+        continue;
       }
       let name = "image";
       try {
@@ -222,7 +232,6 @@ export function MediaEditor({ media }: { media: MediaRecord[] }) {
       } catch {
         name = "image";
       }
-      if (!/\.[a-z0-9]+$/i.test(name)) name += "." + mimeType.split("/")[1].replace("jpeg", "jpg");
       const result = await mediaRequest("POST", {
         title: name.replace(/\.[^.]+$/, ""),
         filename: name,

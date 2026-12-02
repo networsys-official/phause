@@ -40,6 +40,11 @@ async function assertPublicUrl(raw: string) {
   } catch {
     throw new ResolveError("is not a valid web link. Paste the full address starting with https://");
   }
+  if (url.protocol === "data:") {
+    throw new ResolveError(
+      "is the image's embedded code, not a web link. Use \"Upload images\" to add it from your computer, or paste a link starting with https://",
+    );
+  }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new ResolveError("is not a web link. Paste the full address starting with https://");
   }
