@@ -132,7 +132,16 @@ export function SimpleCmsResourceManager({
         throw new Error(data?.message ?? "Delete failed");
       }
 
-      const nextItems = Array.isArray(data?.items) ? data.items : localItems.filter((item) => item.id !== id);
+      let nextItems: Array<Record<string, string>> = localItems.filter((item) => item.id !== id);
+      try {
+        const listResponse = await fetch(endpoint, { cache: "no-store" });
+        const listData = await listResponse.json();
+        if (listResponse.ok && Array.isArray(listData?.items)) {
+          nextItems = listData.items;
+        }
+      } catch {
+        // keep the locally filtered list
+      }
       setLocalItems(nextItems);
       if (editingId === id) {
         setDraft(emptyDraft);
@@ -162,8 +171,18 @@ export function SimpleCmsResourceManager({
         throw new Error(data?.message ?? "Save failed");
       }
 
-      if (Array.isArray(data?.items)) {
-        setLocalItems(data.items);
+      try {
+        const listResponse = await fetch(endpoint, { cache: "no-store" });
+        const listData = await listResponse.json();
+        if (listResponse.ok && Array.isArray(listData?.items)) {
+          setLocalItems(listData.items);
+        } else if (Array.isArray(data?.items)) {
+          setLocalItems(data.items);
+        }
+      } catch {
+        if (Array.isArray(data?.items)) {
+          setLocalItems(data.items);
+        }
       }
       setDraft(emptyDraft);
       setEditingId(null);

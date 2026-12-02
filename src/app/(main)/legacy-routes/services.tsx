@@ -264,20 +264,22 @@ export default function ServicesPage() {
         description: getBlockProp(heroBlock ?? {}, "description", ""),
     };
 
-    const cmsServicesMapped = toArray(servicesBlock?.items ?? []).map((item, index) => {
-        const record = item as Record<string, unknown>;
-        const iconName = String(record.icon ?? record.title ?? "");
-        return {
-            number: String(record.number ?? `${index + 1}`.padStart(2, "0")),
-            title: String(record.title ?? ""),
-            description: String(record.description ?? ""),
-            image: String(record.image ?? ""),
-            overview: String(record.overview ?? record.description ?? ""),
-            features: Array.isArray(record.features) ? record.features.map((feature) => String(feature)) : [],
-            suitableFor: String(record.suitableFor ?? ""),
-            icon: resolveIcon(iconName, serviceIconLookup, ShieldCheck),
-        } as Service;
-    });
+    const cmsServicesMapped = toArray(servicesBlock?.items ?? [])
+        .filter((item) => String((item as Record<string, unknown>).status ?? "PUBLISHED").toUpperCase() === "PUBLISHED")
+        .map((item, index) => {
+            const record = item as Record<string, unknown>;
+            const iconName = String(record.icon ?? record.title ?? "");
+            return {
+                number: String(record.number ?? `${index + 1}`.padStart(2, "0")),
+                title: String(record.title ?? ""),
+                description: String(record.description ?? ""),
+                image: String(record.image ?? ""),
+                overview: String(record.overview ?? record.description ?? ""),
+                features: Array.isArray(record.features) ? record.features.map((feature) => String(feature)) : [],
+                suitableFor: String(record.suitableFor ?? ""),
+                icon: resolveIcon(iconName, serviceIconLookup, ShieldCheck),
+            } as Service;
+        });
 
     const cmsProcessSteps = toArray(processBlock?.items ?? []).map((item, index) => {
         const record = item as Record<string, unknown>;
@@ -465,11 +467,10 @@ export default function ServicesPage() {
                                 whileInView={{ opacity: 1, y: 0 }}
                                 viewport={{ once: true }}
                                 transition={{ duration: 0.5, delay: index * 0.08 }}
-                                className={`group overflow-hidden rounded-3xl border border-white/[0.08] bg-[#101F2E] transition duration-300 hover:-translate-y-2 hover:border-phause-cyan/30 hover:shadow-[0_20px_55px_rgba(0,216,201,0.08)] ${
-                                    index < 3
+                                className={`group overflow-hidden rounded-3xl border border-white/[0.08] bg-[#101F2E] transition duration-300 hover:-translate-y-2 hover:border-phause-cyan/30 hover:shadow-[0_20px_55px_rgba(0,216,201,0.08)] ${index < 3
                                         ? "lg:col-span-2"
                                         : "lg:col-span-3"
-                                }`}
+                                    }`}
                             >
                                 <div className="relative h-56 overflow-hidden">
                                     {service.image ? (
@@ -727,11 +728,10 @@ export default function ServicesPage() {
                             return (
                                 <div
                                     key={faq.question}
-                                    className={`overflow-hidden rounded-2xl border transition ${
-                                        isOpen
+                                    className={`overflow-hidden rounded-2xl border transition ${isOpen
                                             ? "border-phause-cyan/30 bg-phause-cyan/[0.035]"
                                             : "border-white/[0.08] bg-white/[0.025]"
-                                    }`}
+                                        }`}
                                 >
                                     <button
                                         type="button"
@@ -746,9 +746,8 @@ export default function ServicesPage() {
                                         </span>
 
                                         <ChevronDown
-                                            className={`h-5 w-5 flex-shrink-0 text-phause-cyan transition-transform ${
-                                                isOpen ? "rotate-180" : ""
-                                            }`}
+                                            className={`h-5 w-5 flex-shrink-0 text-phause-cyan transition-transform ${isOpen ? "rotate-180" : ""
+                                                }`}
                                         />
                                     </button>
 
