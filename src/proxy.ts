@@ -1,5 +1,6 @@
 import { getToken } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
+import { useSecureCookies, sessionCookieName } from "@/lib/auth-cookies";
 
 import { hasCmsRequestAccess, hasCmsRoleAccess, isAdminManagementPath, isPublicCmsReadRoute } from "@/lib/cms-access";
 
@@ -21,11 +22,13 @@ export async function proxy(request: NextRequest) {
     throw new Error("AUTH_SECRET is required for authentication.");
   }
 
-  
+
 
   const token = await getToken({
     req: request,
     secret: process.env.AUTH_SECRET ?? localAuthSecret,
+    secureCookie: useSecureCookies,
+    cookieName: sessionCookieName,
   });
 
   if (!token && hasCmsRequestAccess(request.headers)) {

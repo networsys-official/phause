@@ -6,6 +6,8 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/infrastructure/database/prisma";
 import { passwordMeetsRequirements } from "@/lib/security";
 import { logger } from "@/shared/lib/logger";
+import { useSecureCookies } from "@/lib/auth-cookies";
+
 
 const LOCAL_DEVELOPMENT_SECRET = "local-test-secret";
 
@@ -33,6 +35,7 @@ const nextAuth = NextAuth({
     error: "/auth/login",
   },
   trustHost: true,
+  useSecureCookies,
   secret: resolveAuthSecret(),
   providers: [
     Credentials({
