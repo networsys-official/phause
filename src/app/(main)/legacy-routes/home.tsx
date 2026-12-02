@@ -731,7 +731,15 @@ function Testimonials({ testimonials }: { testimonials: Array<{ name: string; ro
 }
 
 /* ══════════════════ FAQ ══════════════════ */
-function FAQ({ faqs }: { faqs: Array<{ q: string; a: string }> }) {
+function FAQ({
+  faqs,
+  buttonText = "View All FAQs",
+  buttonLink = "/faq",
+}: {
+  faqs: Array<{ q: string; a: string }>;
+  buttonText?: string;
+  buttonLink?: string;
+}) {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   return (
@@ -780,6 +788,14 @@ function FAQ({ faqs }: { faqs: Array<{ q: string; a: string }> }) {
             </motion.div>
           ))}
         </div>
+        <div className="mt-10 text-center">
+          <a
+            href={buttonLink}
+            className="inline-flex items-center gap-2 px-8 py-3 rounded-full glass font-semibold hover:border-phause-cyan/50 transition-colors"
+          >
+            {buttonText} <ArrowRight className="w-5 h-5" />
+          </a>
+        </div>
       </div>
     </section>
   );
@@ -821,6 +837,7 @@ function CTABanner({
 /* ══════════════════ PAGE ══════════════════ */
 export default function Home() {
   const [page, setPage] = useState<Record<string, unknown> | null>(null);
+  const [cmsFaqs, setCmsFaqs] = useState<Array<{ q: string; a: string }>>([]);
 
   const loadPage = useCallback(() => {
     fetch("/api/pages?slug=home", { cache: "no-store" })
@@ -839,6 +856,32 @@ export default function Home() {
         console.error("Home page refresh failed", error);
         setPage(null);
       });
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/cms/faqs")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const list: Array<Record<string, unknown>> = Array.isArray(data)
+          ? data
+          : Array.isArray(data.items)
+            ? data.items
+            : [];
+        const mapped = list
+          .filter((item) => item && (item.status === undefined || item.status === "PUBLISHED"))
+          .map((item) => ({
+            q: typeof item.question === "string" ? item.question : "",
+            a: typeof item.answer === "string" ? item.answer : "",
+          }))
+          .filter((item) => item.q && item.a);
+        setCmsFaqs(mapped);
+      })
+      .catch(() => { });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -974,13 +1017,15 @@ export default function Home() {
     };
   });
   const testimonialsData = extractCmsSectionItems(blockProps("testimonials") as Record<string, unknown>, defaults.testimonials) as typeof defaults.testimonials;
-  const faqData: Array<{ q: string; a: string }> = extractCmsSectionItems(blockProps("faq") as Record<string, unknown>, defaults.faqs).map((item) => {
+  const blockFaqData: Array<{ q: string; a: string }> = extractCmsSectionItems(blockProps("faq") as Record<string, unknown>, defaults.faqs).map((item) => {
     const record = typeof item === "object" && item ? item : {};
     return {
       q: typeof record.q === "string" ? record.q : typeof record.question === "string" ? record.question : typeof record.title === "string" ? record.title : "",
       a: typeof record.a === "string" ? record.a : typeof record.answer === "string" ? record.answer : typeof record.description === "string" ? record.description : "",
     };
   });
+  const faqData = cmsFaqs.length ? cmsFaqs.slice(0, 6) : blockFaqData;
+  const faqBlock = blockProps("faq");
   const whyChooseUsData = extractCmsSectionItems(whyChooseBlock, defaults.reasons).map((item, index: number) => {
     const record = typeof item === "object" && item ? item : {};
     const iconMap: Record<string, LucideIcon> = { zap: Zap, cpu: Cpu, users: Users, code: Code2 };
@@ -1009,12 +1054,12 @@ export default function Home() {
 
   const aboutItems = Array.isArray(aboutSection?.items)
     ? aboutSection.items.map((item, index: number) => {
-        const record = typeof item === "object" && item ? (item as Record<string, unknown>) : {};
-        return {
-          icon: [Award, Users, Globe, Cpu][index % 4] ?? Award,
-          text: typeof record.title === "string" ? record.title : typeof record.label === "string" ? record.label : `Feature ${index + 1}`,
-        };
-      })
+      const record = typeof item === "object" && item ? (item as Record<string, unknown>) : {};
+      return {
+        icon: [Award, Users, Globe, Cpu][index % 4] ?? Award,
+        text: typeof record.title === "string" ? record.title : typeof record.label === "string" ? record.label : `Feature ${index + 1}`,
+      };
+    })
     : defaults.about.items;
 
   const aboutTitle = getBlockProp(aboutSection ?? {}, "title", defaults.about.title);
@@ -1039,7 +1084,11 @@ export default function Home() {
       <WhatWeOffer offers={offersData} />
       <WorkingProcess steps={stepsData} />
       <Testimonials testimonials={testimonialsData} />
-      <FAQ faqs={faqData} />
+      <FAQ
+        faqs={faqData}
+        buttonText={getBlockProp(faqBlock, "buttonText", "View All FAQs")}
+        buttonLink={getBlockProp(faqBlock, "buttonLink", "/faq")}
+      />
       <CTABanner title={ctaBannerTitle} description={ctaBannerDescription} cta={ctaBannerCta} />
     </>
   );
