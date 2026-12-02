@@ -53,6 +53,23 @@ function guessType(url: string) {
   return "";
 }
 
+function cleanLink(raw: string) {
+  try {
+    const url = new URL(raw);
+    if (/(^|\.)google\./i.test(url.hostname) && url.pathname.startsWith("/imgres")) {
+      const real = url.searchParams.get("imgurl");
+      if (real) return real;
+    }
+  } catch {
+    // not a valid link, handled by the caller
+  }
+  return raw;
+}
+
+function shortLink(link: string) {
+  return link.length > 45 ? `${link.slice(0, 42)}...` : link;
+}
+
 async function mediaRequest(method: string, body: Record<string, unknown>) {
   const response = await fetch("/api/media", {
     method,
@@ -149,7 +166,7 @@ export function MediaEditor({ media }: { media: MediaRecord[] }) {
     if (added) parts.push(`${added} file${added === 1 ? "" : "s"} uploaded`);
     if (reused) parts.push(`${reused} already in the library`);
     if (parts.length) setMessage(`${parts.join(", ")}.`);
-    if (problems.length) setError(problems.join(" "));
+    if (problems.length) setError(problems.join("\n"));
     setBusy(false);
   }
 
@@ -165,13 +182,24 @@ export function MediaEditor({ media }: { media: MediaRecord[] }) {
     let added = 0;
     const problems: string[] = [];
 
-    for (const link of links) {
-      const mimeType = guessType(link);
-      if (!/^https?:\/\//i.test(link) || !mimeType) {
-        problems.push(`${link}: use a full link ending in .png, .jpg, .webp or .gif.`);
+    for (const rawLink of links) {
+      const link = cleanLink(rawLink);
+      const label = shortLink(rawLink);
+      if (!/^https?:\/\//i.test(link)) {
+        problems.push(`"${label}" is not a web link. Paste the full address starting with https://`);
         continue;
       }
-      const name = decodeURIComponent(link.split("?")[0].split("/").pop() ?? "image");
+      const mimeType = guessType(link);
+      if (!mimeType) {
+        problems.push(`"${label}" is not a direct image link. Right-click the image, choose "Copy image address", and paste that instead. It should end in .png, .jpg, .webp or .gif.`);
+        continue;
+      }
+      let name = "image";
+      try {
+        name = decodeURIComponent(link.split("?")[0].split("/").pop() || "image");
+      } catch {
+        name = "image";
+      }
       const result = await mediaRequest("POST", {
         title: name.replace(/\.[^.]+$/, ""),
         filename: name,
@@ -179,7 +207,7 @@ export function MediaEditor({ media }: { media: MediaRecord[] }) {
         url: link,
       });
       if (result.ok) added += 1;
-      else problems.push(`${link}: ${result.data.message ?? "import failed."}`);
+      else problems.push(`"${label}" could not be imported. ${result.data.message ?? "Please check the link and try again."}`);
     }
 
     await refresh();
@@ -187,7 +215,7 @@ export function MediaEditor({ media }: { media: MediaRecord[] }) {
       setMessage(`${added} link${added === 1 ? "" : "s"} imported.`);
       setImportText("");
     }
-    if (problems.length) setError(problems.join(" "));
+    if (problems.length) setError(problems.join("\n"));
     setBusy(false);
   }
 
@@ -293,7 +321,7 @@ export function MediaEditor({ media }: { media: MediaRecord[] }) {
       ) : null}
 
       {message ? <div role="status" className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">{message}</div> : null}
-      {error ? <div role="alert" className="mt-4 rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">{error}</div> : null}
+      {error ? <div role="alert" className="mt-4 whitespace-pre-line break-words rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">{error}</div> : null}
 
       {manualLink ? (
         <div className="mt-4 rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-4 py-3 text-sm text-cyan-100">
