@@ -382,10 +382,10 @@ export function FormsManager({ forms }: { forms: FormRow[] }) {
             {tab === "settings" ? (
               <div className="grid gap-5 md:grid-cols-2">
                 <Field label="Form name" error={errors.name} className="md:col-span-2">
-                  <input className={inputCls} value={draft.name} onChange={(e) => { patch({ name: e.target.value }); if (!draft.id && !slugTouched) patch({ name: e.target.value, slug: slugify(e.target.value) }); }} />
+                  <input className={inputCls} aria-label="Form name" value={draft.name} onChange={(e) => { patch({ name: e.target.value }); if (!draft.id && !slugTouched) patch({ name: e.target.value, slug: slugify(e.target.value) }); }} />
                 </Field>
                 <Field label="URL slug" hint={draft.id ? "locked after the first save" : "lowercase, hyphens"} error={errors.slug} className="md:col-span-2">
-                  <input className={`${inputCls} font-mono`} value={draft.slug} disabled={Boolean(draft.id)} onChange={(e) => { setSlugTouched(true); patch({ slug: slugify(e.target.value) }); }} />
+                  <input className={`${inputCls} font-mono`} aria-label="URL slug" value={draft.slug} disabled={Boolean(draft.id)} onChange={(e) => { setSlugTouched(true); patch({ slug: slugify(e.target.value) }); }} />
                   <p className="mt-1.5 text-xs text-cyan-200">Public link: /forms/{draft.slug || "…"}</p>
                 </Field>
                 {current?.usedOn?.length ? <p className="text-xs text-slate-400 md:col-span-2">Used on: {current.usedOn.join(", ")}</p> : null}

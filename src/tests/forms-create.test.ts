@@ -120,36 +120,44 @@ describe("Forms create flow", () => {
     expect(mocks.revalidate).toHaveBeenCalledWith("published");
   });
 
-  it("renders the create form for ?view=create", () => {
+  it("opens a blank form from + New form", () => {
     render(React.createElement(FormsEditor, { forms: [] }));
-    expect(screen.getByRole("heading", { name: "Create a form" })).toBeTruthy();
-    expect(screen.getByLabelText(/Name/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save Draft" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "+ New form" }));
+    expect(screen.getByLabelText("Form name")).toBeTruthy();
+    expect(screen.getByLabelText("URL slug")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Publish" })).toBeTruthy();
   });
 
-  it("shows live public URL previews in the create screen", () => {
+  it("shows a live public link while typing the form name", () => {
     render(React.createElement(FormsEditor, { forms: [] }));
-    const name = screen.getByLabelText(/Name/);
-    fireEvent.change(name, { target: { value: "Partner Enquiry" } });
-    expect(screen.getByLabelText("Public URL preview").textContent).toContain("/forms/partner-enquiry");
+    fireEvent.click(screen.getByRole("button", { name: "+ New form" }));
+    fireEvent.change(screen.getByLabelText("Form name"), { target: { value: "Partner Enquiry" } });
+    expect(screen.getByText("Public link: /forms/partner-enquiry")).toBeTruthy();
+    expect((screen.getByLabelText("URL slug") as HTMLInputElement).value).toBe("partner-enquiry");
   });
 
-  it("shows published URLs, draft notes, Open and system usage labels", () => {
-    mocks.view = "";
+  it("lists forms and shows links, usage and draft state when one is opened", () => {
     render(React.createElement(FormsEditor, { forms: [
       { id: "1", name: "Contact form", slug: "contact-form", status: "PUBLISHED", fields: [], usedOn: ["/about", "/contact"] },
       { id: "2", name: "Internal draft", slug: "internal-draft", status: "DRAFT", fields: [] },
     ] }));
 
-    expect(screen.getByText("/forms/contact-form")).toBeTruthy();
+    expect(screen.getByText("/contact-form · 0 fields")).toBeTruthy();
+    expect(screen.getByText("/internal-draft · 0 fields")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Contact form/ }));
     expect(screen.getByText("Used on: /about, /contact")).toBeTruthy();
-    expect(screen.getByText("Publish to get a public link")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open" }).getAttribute("href")).toBe("/forms/contact-form");
+    expect(screen.getByRole("link", { name: "View live" }).getAttribute("href")).toBe("/forms/contact-form");
+    expect(screen.getByRole("button", { name: "Copy public link" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Internal draft/ }));
+    expect(screen.queryByRole("link", { name: "View live" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy public link" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Publish" })).toBeTruthy();
   });
 
   it("copies the public form URL", async () => {
-    mocks.view = "";
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
 
@@ -157,7 +165,8 @@ describe("Forms create flow", () => {
       { id: "1", name: "Contact form", slug: "contact-form", status: "PUBLISHED", fields: [] },
     ] }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    fireEvent.click(screen.getByRole("button", { name: /Contact form/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy public link" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("http://localhost:3000/forms/contact-form"));
   });
 
