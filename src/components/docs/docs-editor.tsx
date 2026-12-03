@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { DocArticleView, DocItem, DocStep } from "@/features/docs/docs-types";
+import type { DocArticleView, DocItem, DocItemKind, DocStep } from "@/features/docs/docs-types";
 
 type Draft = Omit<DocArticleView, "id" | "updatedAt"> & { id?: string };
 
@@ -20,6 +20,7 @@ const blank = (): Draft => ({
   bestPractices: [],
   tipTitle: "",
   tipText: "",
+  videoUrl: "",
   readMinutes: 3,
   position: 100,
   status: "DRAFT",
@@ -142,7 +143,7 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
                 </span>
               </div>
               <div className="mt-1 text-xs text-slate-500">
-                {article.category} · {article.steps.length} steps
+                {article.category} · {article.steps.length} sections
               </div>
             </button>
           ))}
@@ -174,6 +175,10 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
                 <input type="number" className={field} value={draft.position} onChange={(e) => patch({ position: Number(e.target.value) })} />
               </div>
               <div className="md:col-span-2">
+                <label className={label}>Video tutorial (optional: path like /docs/videos/name.mp4 or an https:// link)</label>
+                <input className={field} value={draft.videoUrl} onChange={(e) => patch({ videoUrl: e.target.value })} />
+              </div>
+              <div className="md:col-span-2">
                 <label className={label}>Summary (shown on the card)</label>
                 <textarea rows={2} className={field} value={draft.summary} onChange={(e) => patch({ summary: e.target.value })} />
               </div>
@@ -185,27 +190,36 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
 
             <section className="space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-white">Steps</h2>
-                <button type="button" onClick={addStep} className={smallButton}>+ Add step</button>
+                <h2 className="text-lg font-semibold text-white">Sections</h2>
+                <button type="button" onClick={addStep} className={smallButton}>+ Add section</button>
               </div>
               {draft.steps.map((step, si) => (
                 <div key={si} className="space-y-3 rounded-2xl border border-white/10 bg-slate-950 p-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-cyan-200">Step {si + 1}</span>
+                    <span className="text-sm font-semibold text-cyan-200">Section {si + 1}</span>
                     <div className="flex gap-2">
                       <button type="button" className={smallButton} disabled={si === 0} onClick={() => moveStep(si, -1)}>↑ Up</button>
                       <button type="button" className={smallButton} disabled={si === draft.steps.length - 1} onClick={() => moveStep(si, 1)}>↓ Down</button>
                       <button type="button" className="rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-1.5 text-xs text-red-200" onClick={() => removeStep(si)}>Remove</button>
                     </div>
                   </div>
-                  <input className={field} placeholder="Step title" value={step.title} onChange={(e) => updateStep(si, { title: e.target.value })} />
+                  <input className={field} placeholder="Section title" value={step.title} onChange={(e) => updateStep(si, { title: e.target.value })} />
                   <textarea rows={2} className={field} placeholder="Optional text above the points" value={step.intro} onChange={(e) => updateStep(si, { intro: e.target.value })} />
 
                   <div className="space-y-2">
                     {step.items.map((item, ii) => (
-                      <div key={ii} className="grid gap-2 md:grid-cols-[200px_minmax(0,1fr)_auto]">
+                      <div key={ii} className="grid gap-2 md:grid-cols-[120px_200px_minmax(0,1fr)_auto]">
+                        <select className={field} value={item.kind ?? "bullet"} onChange={(e) => updateItem(si, ii, { kind: e.target.value as DocItemKind })}>
+                          <option value="p">Paragraph</option>
+                          <option value="h">Sub-heading</option>
+                          <option value="bullet">Bullet</option>
+                          <option value="number">Numbered</option>
+                          <option value="check">Checkbox</option>
+                          <option value="note">Note box</option>
+                          <option value="code">Code</option>
+                        </select>
                         <input className={field} placeholder="Label" value={item.label} onChange={(e) => updateItem(si, ii, { label: e.target.value })} />
-                        <textarea rows={2} className={field} placeholder="Text" value={item.text} onChange={(e) => updateItem(si, ii, { text: e.target.value })} />
+                        <textarea rows={item.kind === "code" ? 6 : 3} className={field} placeholder="Text" value={item.text} onChange={(e) => updateItem(si, ii, { text: e.target.value })} />
                         <button type="button" className={smallButton} onClick={() => removeItem(si, ii)}>✕</button>
                       </div>
                     ))}

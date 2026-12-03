@@ -1,4 +1,6 @@
-export type DocItem = { label: string; text: string };
+export const ITEM_KINDS = ["p", "bullet", "number", "check", "note", "code", "h"] as const;
+export type DocItemKind = (typeof ITEM_KINDS)[number];
+export type DocItem = { label: string; text: string; kind?: DocItemKind };
 export type DocStep = { title: string; intro: string; image: string; caption: string; items: DocItem[] };
 
 export type DocArticleView = {
@@ -12,6 +14,7 @@ export type DocArticleView = {
   bestPractices: DocItem[];
   tipTitle: string;
   tipText: string;
+  videoUrl: string;
   readMinutes: number;
   position: number;
   status: string;
@@ -43,12 +46,21 @@ function cleanImage(value: unknown, strict: boolean) {
   return "";
 }
 
+function cleanVideo(value: unknown) {
+  const video = str(value, 2000);
+  if (!video) return "";
+  if (video.startsWith("/") && !video.startsWith("//")) return video;
+  if (/^https?:\/\/\S+$/i.test(video)) return video;
+  throw new Error("Video must be an https:// link or a path starting with /");
+}
+
 export function cleanItems(value: unknown): DocItem[] {
   if (!Array.isArray(value)) return [];
   return value
     .map((entry) => {
       const row = (entry ?? {}) as Record<string, unknown>;
-      return { label: str(row.label, 200), text: str(row.text, 2000) };
+      const kind = ITEM_KINDS.find((k) => k === row.kind);
+      return { label: str(row.label, 200), text: str(row.text, 2000), ...(kind ? { kind } : {}) };
     })
     .filter((item) => item.label || item.text);
 }
@@ -92,6 +104,7 @@ export function parseArticleInput(payload: Record<string, unknown>) {
     bestPractices: cleanItems(payload.bestPractices),
     tipTitle: str(payload.tipTitle, 200),
     tipText: str(payload.tipText, 1000),
+    videoUrl: cleanVideo(payload.videoUrl),
     readMinutes,
     position,
     status: String(payload.status ?? "DRAFT").toUpperCase() === "PUBLISHED" ? ("PUBLISHED" as const) : ("DRAFT" as const),

@@ -32,7 +32,7 @@ export default async function DocsPage() {
             Practical guides for building templates, launching simulation campaigns, monitoring activity and turning results into risk insights.
           </p>
           <div className="mt-6 text-sm text-slate-500">
-            {articles.length} guides · {totalSteps} illustrated steps
+            {articles.length} guides · {totalSteps} sections
           </div>
         </div>
       </section>

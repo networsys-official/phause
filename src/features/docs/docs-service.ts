@@ -15,6 +15,7 @@ export function toDocView(row: DocArticle): DocArticleView {
     bestPractices: cleanItems(row.bestPractices),
     tipTitle: row.tipTitle ?? "",
     tipText: row.tipText ?? "",
+    videoUrl: row.videoUrl ?? "",
     readMinutes: row.readMinutes,
     position: row.position,
     status: row.status,

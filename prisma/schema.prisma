@@ -626,6 +626,7 @@ model DocArticle {
   bestPractices Json
   tipTitle      String?
   tipText       String?
+  videoUrl      String?
   readMinutes   Int           @default(3)
   position      Int           @default(0)
   status        ContentStatus @default(DRAFT)
