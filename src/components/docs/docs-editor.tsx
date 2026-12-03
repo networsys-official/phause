@@ -245,11 +245,7 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
   return (
     <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <nav className="text-xs text-slate-500" aria-label="Breadcrumb">Studio <span className="mx-1">/</span> <span className="text-slate-300">Knowledge Base</span></nav>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Knowledge Base</h1>
-          <p className="mt-1 text-sm text-slate-400">Guides and tutorials shown at <span className="font-mono text-slate-300">/knowledge-base</span>. Only published articles are public.</p>
-        </div>
+        <div />
         <button type="button" onClick={() => load(blank())} className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-400">
           <Icon name="plus" /> New article
         </button>
@@ -264,8 +260,8 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
         ))}
       </div>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <aside className="rounded-2xl border border-white/10 bg-slate-900/60 shadow-lg shadow-black/20 lg:sticky lg:top-4">
+      <div className="mt-6 grid items-start gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
+        <aside className="rounded-2xl border border-white/10 bg-slate-900/60 shadow-lg shadow-black/20 xl:sticky xl:top-4">
           <div className="space-y-3 border-b border-white/10 p-4">
             <div className="relative">
               <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
