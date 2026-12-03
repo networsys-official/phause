@@ -144,7 +144,7 @@ export function verify(db: Db, content: any) {
     tally("footer description", textOf(db.footers.filter(live)).includes(norm(content.global.footerDescription)), { entity: "footer", where: "footer", path: "description", expected: content.global.footerDescription });
 
     // ---- docs ----
-    const docsPage = db.pages.find((r) => r.slug === "docs" && live(r));
+    const docsPage = db.pages.find((r) => r.slug === "knowledge-base" && live(r));
     const docsText = docsPage ? textOf(docsPage, pageBlocks(docsPage)) : "";
     for (const g of content.docs.navigation) {
         tally("docs group", docsText.includes(norm(g.category)), { entity: "docs", where: "/docs", path: "group", expected: g.category });

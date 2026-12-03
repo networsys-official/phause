@@ -17,14 +17,14 @@ export const pageMenuInputSchema = z.object({
 export type PageMenuInput = z.infer<typeof pageMenuInputSchema>;
 
 export const SYSTEM_PAGE_SLUGS = [
-  "home", "about", "contact", "services", "blog", "docs", "faq", "subscription", "registration",
+  "home", "about", "contact", "services", "blog", "docs", "knowledge-base", "faq", "subscription", "registration",
 ] as const;
 
 export const SYSTEM_PAGE_SLUG_SET = new Set<string>(SYSTEM_PAGE_SLUGS);
 
 export const RESERVED_PAGE_SLUGS = new Set([
   "api", "cms", "studio", "auth", "login", "registration", "_next", "admin",
-  "", "home", "about", "services", "blog", "docs", "subscription", "contact", "faq",
+  "", "home", "about", "services", "blog", "docs", "knowledge-base", "subscription", "contact", "faq",
   "privacy-policy", "terms-of-service", "how-it-works", "forgot-password", "reset-password", "403", "not-found",
 ]);
 

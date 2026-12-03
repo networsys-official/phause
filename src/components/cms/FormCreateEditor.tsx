@@ -256,7 +256,7 @@ export function FormCreateEditor({ existingSlugs }: { existingSlugs: string[] })
           <label htmlFor="placement-page" className="mt-2 block text-xs text-slate-400">Page</label>
           <select id="placement-page" value={placementPageSlug} onChange={(event) => { setPlacementPageSlug(event.target.value); setAfterBlockId(""); }} disabled={loading} className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white">
             <option value="">Don&apos;t place yet</option>
-            {pages.map((page) => { const protectedPage = ["home","about","contact","services","blog","docs","faq","subscription","registration"].includes(page.slug); return <option key={page.id} value={page.slug} disabled={protectedPage}>{page.title} ({page.status}){protectedPage ? " — protected system page" : ""}</option>; })}
+            {pages.map((page) => { const protectedPage = ["home","about","contact","services","blog","docs","knowledge-base","faq","subscription","registration"].includes(page.slug); return <option key={page.id} value={page.slug} disabled={protectedPage}>{page.title} ({page.status}){protectedPage ? " — protected system page" : ""}</option>; })}
           </select>
           {placementPageSlug ? (
             <>

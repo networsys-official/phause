@@ -111,7 +111,7 @@ export function DocArticle({ article, groups, prev, next }: { article: DocArticl
 
         <article className="min-w-0">
           <div className="text-sm text-slate-500">
-            <Link href="/docs" className="hover:text-cyan-200">Knowledge Base</Link>
+            <Link href="/knowledge-base" className="hover:text-cyan-200">Knowledge Base</Link>
             <span className="mx-2">/</span>
             <span className="text-slate-300">{article.category}</span>
           </div>
@@ -205,7 +205,7 @@ export function DocArticle({ article, groups, prev, next }: { article: DocArticl
 
           <nav className="mt-14 grid gap-4 border-t border-white/10 pt-8 sm:grid-cols-2" aria-label="Previous and next guide">
             {prev ? (
-              <Link href={`/docs/${prev.slug}`} className="rounded-xl border border-white/10 p-4 transition hover:border-cyan-400/40">
+              <Link href={`/knowledge-base/${prev.slug}`} className="rounded-xl border border-white/10 p-4 transition hover:border-cyan-400/40">
                 <div className="text-xs text-slate-500">← Previous</div>
                 <div className="mt-1 font-medium text-white">{prev.title}</div>
               </Link>
@@ -213,7 +213,7 @@ export function DocArticle({ article, groups, prev, next }: { article: DocArticl
               <span />
             )}
             {next ? (
-              <Link href={`/docs/${next.slug}`} className="rounded-xl border border-white/10 p-4 text-right transition hover:border-cyan-400/40">
+              <Link href={`/knowledge-base/${next.slug}`} className="rounded-xl border border-white/10 p-4 text-right transition hover:border-cyan-400/40">
                 <div className="text-xs text-slate-500">Next →</div>
                 <div className="mt-1 font-medium text-white">{next.title}</div>
               </Link>

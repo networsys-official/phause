@@ -30,6 +30,7 @@ describe("settings protection", () => {
   it("flags system records as protected", () => {
     expect(isProtectedSettingKey("audit")).toBe(true);
     expect(isProtectedSettingKey("contentPack:phause-v1")).toBe(true);
+    expect(isProtectedSettingKey("migration:docs-label-knowledge-base")).toBe(true);
     expect(isProtectedSettingKey("siteName")).toBe(false);
   });
 

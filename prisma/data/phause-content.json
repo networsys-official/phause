@@ -1073,7 +1073,7 @@
           "title": "Need help with the platform?",
           "description": "Looking for help with the platform? Visit the documentation or contact the Phause team.",
           "label": "Documentation",
-          "href": "/docs",
+          "href": "/knowledge-base",
           "secondaryLabel": "Contact",
           "secondaryHref": "/contact",
           "_note": "Title is not in the source; description is source text verbatim."
@@ -1288,7 +1288,7 @@
             },
             {
               "title": "Visit the Documentation",
-              "href": "/docs"
+              "href": "/knowledge-base"
             }
           ]
         }
@@ -2238,8 +2238,8 @@
         "href": "/blog"
       },
       {
-        "label": "Docs",
-        "href": "/docs"
+        "label": "Knowledge Base",
+        "href": "/knowledge-base"
       },
       {
         "label": "Pricing",
@@ -2352,8 +2352,8 @@
       "description": "Learn how to report a potential security issue affecting Phause in a responsible and coordinated way."
     },
     {
-      "route": "/docs",
-      "slug": "docs",
+      "route": "/knowledge-base",
+      "slug": "knowledge-base",
       "title": "Phause Documentation | Customer Guides & Help",
       "description": "Learn how to set up your Phause organisation, manage employees and templates, configure campaigns, interpret reports and administer training."
     },

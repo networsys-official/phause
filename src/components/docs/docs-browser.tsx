@@ -62,7 +62,7 @@ export function DocsBrowser({ cards }: { cards: DocCard[] }) {
         {results.map((card) => (
           <Link
             key={card.slug}
-            href={`/docs/${card.slug}`}
+            href={`/knowledge-base/${card.slug}`}
             className="group flex flex-col rounded-2xl border border-white/10 bg-slate-900/60 p-6 transition hover:-translate-y-0.5 hover:border-cyan-400/40 hover:bg-slate-900"
           >
             <span className="w-fit rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-200">{card.category}</span>

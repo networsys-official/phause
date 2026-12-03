@@ -30,7 +30,7 @@ function blockType(value: string): PageBlockType {
 }
 
 function publicPageStatus(slug: string, packStatus: unknown): ContentStatus {
-  if (slug === "docs" || slug === "blog") return "PUBLISHED";
+  if (slug === "knowledge-base" || slug === "blog") return "PUBLISHED";
   if (slug === "resources") return "DRAFT";
   if (slug === "security-policy") return "PUBLISHED";
   if (packStatus === "PUBLISHED") return "PUBLISHED";
@@ -194,7 +194,7 @@ async function seedNavigation(tx: Tx, migrate: boolean) {
     { label: "Solutions", href: "/solutions", position: 3 },
     { label: "About Us", href: "/about", position: 4 },
     { label: "Resources", href: "/blog", position: 5 },
-    { label: "Docs", href: "/docs", position: 6 },
+    { label: "Knowledge Base", href: "/knowledge-base", position: 6 },
     { label: "Pricing", href: "/subscription", position: 7 },
     { label: "Contact Us", href: "/contact", position: 8 },
   ];
@@ -217,8 +217,8 @@ async function seedNavigation(tx: Tx, migrate: boolean) {
 
 async function seedDocs(tx: Tx, pack: Pack, migrate: boolean) {
   const docs = pack.docs as SeedRecord;
-  const existing = await tx.page.findUnique({ where: { slug: "docs" }, include: { blocks: { where: { deletedAt: null } } } });
-  const page = existing ?? await tx.page.create({ data: { slug: "docs", title: "Docs", status: "PUBLISHED", publishedAt: new Date(), version: 1 } });
+  const existing = await tx.page.findUnique({ where: { slug: "knowledge-base" }, include: { blocks: { where: { deletedAt: null } } } });
+  const page = existing ?? await tx.page.create({ data: { slug: "knowledge-base", title: "Knowledge Base", status: "PUBLISHED", publishedAt: new Date(), version: 1 } });
 
   if (migrate) {
     await tx.pageBlock.updateMany({ where: { pageId: page.id, deletedAt: null }, data: { deletedAt: new Date() } });
@@ -263,7 +263,7 @@ export async function applyPhauseContentPack(prisma: PrismaClient, options: { dr
     await seedPages(tx as unknown as Tx, contentPack, migrate);
     if (migrate) {
       await tx.page.updateMany({
-        where: { slug: { in: ["docs", "blog"] } },
+        where: { slug: { in: ["knowledge-base", "blog"] } },
         data: { status: "PUBLISHED", publishedAt: new Date(), deletedAt: null, version: { increment: 1 } },
       });
       await tx.page.updateMany({

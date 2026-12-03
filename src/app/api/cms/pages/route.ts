@@ -365,7 +365,7 @@ export async function PUT(request: NextRequest) {
 const patchPageBlockSchema = z.object({
   pageId: z.string().min(1),
   blockId: z.string().min(1),
-  fieldPath: z.string().regex(/^[A-Za-z][A-Za-z0-9]*(?:\.(?:[A-Za-z][A-ZaZ0-9]*|\d+))*$/),
+  fieldPath: z.string().regex(/^[A-Za-z][A-Za-z0-9]*(?:\.(?:[A-Za-z][A-Za-z0-9]*|\d+))*$/),
   value: z.union([z.string().max(5000), z.number(), z.boolean(), z.null()]),
   version: z.number().int().positive(),
 });

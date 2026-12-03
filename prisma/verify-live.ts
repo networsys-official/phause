@@ -122,7 +122,7 @@ async function check(label: string, route: string, texts: string[], opts: { raw?
     // 8) Docs: hero, categories, quick-start, closing note, search placeholder
     const d = pack.docs;
     const qs = d.quickStart;
-    await check("docs", "/docs",
+    await check("docs", "/knowledge-base",
         [d.hero.eyebrow, d.hero.title, d.hero.description, ...d.navigation.map((n: any) => n.category),
         qs.title, ...qs.sections.flatMap((s: any) => [s.heading, ...s.steps]), d.closingNote],
         { raw: [d.hero.searchPlaceholder] });

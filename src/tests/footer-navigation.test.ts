@@ -17,7 +17,7 @@ describe("footer navigation cleanup", () => {
       { label: "About Us", href: "/about" },
       { label: "Services", href: "/services" },
       { label: "Blog", href: "/blog" },
-      { label: "Knowledge Base", href: "/docs" },
+      { label: "Knowledge Base", href: "/knowledge-base" },
       { label: "Subscription", href: "/subscription" },
       { label: "FAQ", href: "/faq" },
       { label: "Contact Us", href: "/contact" },

@@ -13,7 +13,7 @@ export const FALLBACK_FOOTER_LINKS = [
   { label: "About Us", href: "/about", position: 1, type: "QUICK_LINKS" },
   { label: "Services", href: "/services", position: 2, type: "QUICK_LINKS" },
   { label: "Blog", href: "/blog", position: 3, type: "QUICK_LINKS" },
-  { label: "Knowledge Base", href: "/docs", position: 4, type: "QUICK_LINKS" },
+  { label: "Knowledge Base", href: "/knowledge-base", position: 4, type: "QUICK_LINKS" },
   { label: "Subscription", href: "/subscription", position: 5, type: "QUICK_LINKS" },
   { label: "FAQ", href: "/faq", position: 6, type: "QUICK_LINKS" },
   { label: "Contact Us", href: "/contact", position: 7, type: "QUICK_LINKS" },

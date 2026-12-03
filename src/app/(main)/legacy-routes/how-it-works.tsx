@@ -180,7 +180,7 @@ export default function HowItWorksPage() {
             audience and internal approvals before a campaign is dispatched.
           </p>
           <Link
-            href="/docs"
+            href="/knowledge-base"
             className="mt-8 inline-flex items-center gap-2 font-bold text-cyan-300 transition hover:gap-3"
           >
             Read the customer guide <ArrowRight className="h-5 w-5" />

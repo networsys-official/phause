@@ -1,16 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireCmsWriteAccess } from "@/features/cms/cms-write-access";
-import { revalidateCmsState } from "@/features/cms/cms-revalidation";
 
-import { prisma } from "@/infrastructure/database/prisma";
+import { auth } from "@/auth";
+import { revalidateCmsState } from "@/features/cms/cms-revalidation";
+import { requireCmsWriteAccess } from "@/features/cms/cms-write-access";
 import { normalizeNavigationItems, slugToHref } from "@/features/cms/cms-service";
 import { getNavigationConfig } from "@/features/cms/content-service";
-import { hasCmsRequestAccess } from "@/lib/cms-access";
+import { prisma } from "@/infrastructure/database/prisma";
 import { logger } from "@/shared/lib/logger";
 import { checkRateLimit } from "@/shared/lib/rate-limit";
 
-function canAccess(request: NextRequest) {
-  return hasCmsRequestAccess(request.headers);
+const fail = (message: string, status: number) => NextResponse.json({ success: false, message }, { status });
+
+function isValidHref(href: string) {
+  return (
+    /^\/(?!\/)\S*$/.test(href) ||
+    /^#\S+$/.test(href) ||
+    /^https?:\/\/\S+$/i.test(href) ||
+    /^mailto:\S+$/i.test(href) ||
+    /^tel:\S+$/i.test(href)
+  );
 }
 
 export async function GET() {
@@ -22,71 +30,74 @@ export async function PUT(request: NextRequest) {
   const accessError = await requireCmsWriteAccess(request);
   if (accessError) return accessError;
 
-  if (!canAccess(request)) {
-    return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
+  const session = await auth();
+  if (!["ADMIN", "SUPER_ADMIN"].includes(String(session?.user?.role ?? ""))) {
+    return fail("Only an administrator can change the menu.", 403);
   }
+  const actor = session?.user?.id ?? null;
 
   const key = request.headers.get("x-forwarded-for") ?? "global";
-  const rateLimit = checkRateLimit(`navigation:${key}`, 60, 60_000);
-
-  if (!rateLimit.allowed) {
-    return NextResponse.json({ success: false, message: "Rate limit exceeded." }, { status: 429 });
-  }
+  if (!checkRateLimit(`navigation:${key}`, 60, 60_000).allowed) return fail("Rate limit exceeded.", 429);
 
   try {
-    const payload = await request.json();
+    const payload = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!payload || typeof payload !== "object") return fail("Invalid request.", 400);
+
     const navKey = String(payload.key ?? "main");
-    const items = normalizeNavigationItems(payload.items ?? []);
+    const navLabel = String(payload.label ?? "Main navigation");
+    const items = normalizeNavigationItems((payload.items ?? []) as Parameters<typeof normalizeNavigationItems>[0]);
     const removedIds: string[] = Array.isArray(payload.removedIds) ? payload.removedIds.map((value: unknown) => String(value)) : [];
+
+    if (items.length > 50) return fail("A menu can have at most 50 items.", 400);
+    for (const item of items) {
+      const text = String(item.label ?? "").trim();
+      if (text.length < 1 || text.length > 120) return fail("Each menu label must be 1 to 120 characters.", 400);
+      if (!item.pageId && !isValidHref(String(item.href ?? "").trim())) {
+        return fail(`"${text}" needs a link that starts with /, https://, mailto: or tel:.`, 400);
+      }
+    }
 
     await prisma.$transaction(async (tx) => {
       const record = await tx.navigation.upsert({
         where: { key: navKey },
-        update: { label: String(payload.label ?? "Main navigation"), href: "/", position: 0, version: { increment: 1 } },
-        create: { key: navKey, label: String(payload.label ?? "Main navigation"), href: "/", position: 0, slug: `${navKey}-navigation`, status: "PUBLISHED", version: 1 },
+        update: { label: navLabel, href: "/", position: 0, version: { increment: 1 } },
+        create: { key: navKey, label: navLabel, href: "/", position: 0, slug: `${navKey}-navigation`, status: "PUBLISHED", version: 1 },
       });
 
       if (removedIds.length) {
         await tx.navigationItem.updateMany({ where: { id: { in: removedIds }, navigationId: record.id, deletedAt: null }, data: { deletedAt: new Date() } });
       }
 
-      await Promise.all(
-        items.map(async (item) => {
-          let linkedPage = null;
-          if (item.pageId) linkedPage = await tx.page.findUnique({ where: { id: item.pageId } });
-          if (item.pageId && (!linkedPage || linkedPage.deletedAt)) return;
-          const href = linkedPage ? slugToHref(linkedPage.slug) : item.href;
-          const existingItem = item.pageId
-            ? await tx.navigationItem.findFirst({ where: { navigationId: record.id, pageId: item.pageId, deletedAt: null } })
-            : item.id
-              ? await tx.navigationItem.findFirst({ where: { id: item.id, navigationId: record.id, deletedAt: null } })
-              : await tx.navigationItem.findFirst({ where: { navigationId: record.id, href, deletedAt: null } });
+      for (const item of items) {
+        const linkedPage = item.pageId ? await tx.page.findUnique({ where: { id: item.pageId } }) : null;
+        if (item.pageId && (!linkedPage || linkedPage.deletedAt)) continue;
 
-          if (existingItem) {
-            await tx.navigationItem.update({
-              where: { id: existingItem.id },
-              data: { label: item.label, href, position: item.position, status: linkedPage ? linkedPage.status : "PUBLISHED", pageId: linkedPage?.id ?? null },
-            });
-          } else {
-            await tx.navigationItem.create({
-              data: { navigationId: record.id, label: item.label, href, position: item.position, status: linkedPage ? linkedPage.status : "PUBLISHED", pageId: linkedPage?.id ?? null },
-            });
-          }
-        }),
-      );
+        const href = linkedPage ? slugToHref(linkedPage.slug) : String(item.href).trim();
+        const existingItem = item.pageId
+          ? await tx.navigationItem.findFirst({ where: { navigationId: record.id, pageId: item.pageId, deletedAt: null } })
+          : item.id
+            ? await tx.navigationItem.findFirst({ where: { id: item.id, navigationId: record.id, deletedAt: null } })
+            : await tx.navigationItem.findFirst({ where: { navigationId: record.id, href, deletedAt: null } });
 
-      return tx.navigation.findFirst({
-        where: { id: record.id },
-        include: { items: { where: { deletedAt: null }, orderBy: { position: "asc" } } },
+        const data = { label: item.label, href, position: item.position, status: linkedPage ? linkedPage.status : ("PUBLISHED" as const), pageId: linkedPage?.id ?? null };
+        if (existingItem) {
+          await tx.navigationItem.update({ where: { id: existingItem.id }, data });
+        } else {
+          await tx.navigationItem.create({ data: { navigationId: record.id, ...data } });
+        }
+      }
+
+      await tx.auditLog.create({
+        data: { entityType: "Navigation", entityId: record.id, action: "UPDATE", metadata: { key: navKey, itemCount: items.length, removed: removedIds.length, actor } },
       });
-    });
+    }, { timeout: 15000 });
 
     revalidateCmsState();
-    logger.info("Navigation update request received", { key: navKey, itemCount: items.length });
-    return NextResponse.json({ success: true, navigation: { key: navKey, label: payload.label ?? "Main navigation", items } });
+    logger.info("Navigation updated", { key: navKey, itemCount: items.length });
+    return NextResponse.json({ success: true, navigation: { key: navKey, label: navLabel, items } });
   } catch (error) {
     logger.error("Navigation update failed", { error: error instanceof Error ? error.message : "Unknown error" });
-    return NextResponse.json({ success: false, message: "Navigation update failed." }, { status: 500 });
+    return fail("Navigation update failed.", 500);
   }
 }
 

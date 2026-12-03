@@ -54,7 +54,7 @@ const defaultNavigation = {
     { label: "About Us", href: "/about", position: 1 },
     { label: "Services", href: "/services", position: 2 },
     { label: "Blog", href: "/blog", position: 3 },
-    { label: "Knowledge Base", href: "/docs", position: 4 },
+    { label: "Knowledge Base", href: "/knowledge-base", position: 4 },
     { label: "Subscription", href: "/subscription", position: 5 },
     { label: "Contact Us", href: "/contact", position: 6 },
   ],
@@ -70,7 +70,7 @@ const defaultFooter = {
     { label: "About Us", href: "/about", position: 1 },
     { label: "Services", href: "/services", position: 2 },
     { label: "Blog", href: "/blog", position: 3 },
-    { label: "Knowledge Base", href: "/docs", position: 4 },
+    { label: "Knowledge Base", href: "/knowledge-base", position: 4 },
     { label: "FAQ", href: "/faq", position: 5 },
     { label: "Subscription", href: "/subscription", position: 6 },
     { label: "Registration", href: "/registration", position: 7 },
@@ -466,14 +466,14 @@ const defaultPages = [
     ],
   },
   {
-    slug: "docs",
+    slug: "knowledge-base",
     title: "Knowledge Base",
     status: "PUBLISHED",
     seo: {
       title: "Phause | Knowledge Base",
       description: "Product guides, onboarding notes, and platform documentation for Phause customers.",
       keywords: ["phause docs", "security documentation"],
-      canonical: "https://phause.com/docs",
+      canonical: "https://phause.com/knowledge-base",
     },
     blocks: [
       {

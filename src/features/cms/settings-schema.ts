@@ -66,5 +66,5 @@ export function validateSettingValue(key: string, value: string): string | null 
 
 /** System records that the settings screen and API never edit or delete. */
 export function isProtectedSettingKey(key: string) {
-  return key === "audit" || key.startsWith("contentPack:");
+  return key === "audit" || key.startsWith("contentPack:") || key.startsWith("migration:");
 }

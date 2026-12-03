@@ -5,7 +5,7 @@ export type SidebarGroup = { category: string; articles: { slug: string; title: 
 export function DocsSidebar({ groups, activeSlug }: { groups: SidebarGroup[]; activeSlug?: string }) {
   return (
     <nav aria-label="Knowledge Base" className="space-y-6">
-      <Link href="/docs" className="flex items-center gap-2 text-sm font-semibold text-white hover:text-cyan-200">
+      <Link href="/knowledge-base" className="flex items-center gap-2 text-sm font-semibold text-white hover:text-cyan-200">
         <span aria-hidden>←</span> All articles
       </Link>
       {groups.map((group) => (
@@ -17,7 +17,7 @@ export function DocsSidebar({ groups, activeSlug }: { groups: SidebarGroup[]; ac
               return (
                 <li key={article.slug}>
                   <Link
-                    href={`/docs/${article.slug}`}
+                    href={`/knowledge-base/${article.slug}`}
                     aria-current={active ? "page" : undefined}
                     className={`-ml-px block border-l py-1.5 pl-4 pr-2 text-sm leading-5 transition ${
                       active ? "border-cyan-400 font-medium text-cyan-200" : "border-transparent text-slate-400 hover:border-white/30 hover:text-white"

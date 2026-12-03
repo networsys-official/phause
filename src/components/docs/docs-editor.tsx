@@ -248,7 +248,7 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
         <div>
           <nav className="text-xs text-slate-500" aria-label="Breadcrumb">Studio <span className="mx-1">/</span> <span className="text-slate-300">Knowledge Base</span></nav>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Knowledge Base</h1>
-          <p className="mt-1 text-sm text-slate-400">Guides and tutorials shown at <span className="font-mono text-slate-300">/docs</span>. Only published articles are public.</p>
+          <p className="mt-1 text-sm text-slate-400">Guides and tutorials shown at <span className="font-mono text-slate-300">/knowledge-base</span>. Only published articles are public.</p>
         </div>
         <button type="button" onClick={() => load(blank())} className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-400">
           <Icon name="plus" /> New article
@@ -315,11 +315,11 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
                     <StatusBadge status={draft.status} />
                     {dirty ? <span className="inline-flex items-center gap-1.5 text-xs text-amber-300"><span className="h-1.5 w-1.5 rounded-full bg-amber-400" />Unsaved changes</span> : null}
                   </div>
-                  <div className="mt-0.5 truncate font-mono text-xs text-slate-500">/docs/{draft.slug || "…"}</div>
+                  <div className="mt-0.5 truncate font-mono text-xs text-slate-500">/knowledge-base/{draft.slug || "…"}</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {draft.id && draft.status === "PUBLISHED" ? (
-                    <a href={`/docs/${draft.slug}`} target="_blank" rel="noreferrer" className={ghostBtn}><Icon name="external" /> View live</a>
+                    <a href={`/knowledge-base/${draft.slug}`} target="_blank" rel="noreferrer" className={ghostBtn}><Icon name="external" /> View live</a>
                   ) : null}
                   <button type="button" disabled={busy || !dirty} onClick={() => save()} className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-40" title="Ctrl+S">
                     <Icon name="save" /> {busy ? "Saving…" : "Save changes"}

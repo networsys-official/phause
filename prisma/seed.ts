@@ -81,7 +81,7 @@ const DEFAULT_PAGE_SLUGS = [
 	"about",
 	"services",
 	"faq",
-	"docs",
+	"knowledge-base",
 	"blog",
 	"contact",
 	"subscription",
@@ -122,7 +122,7 @@ async function ensurePages() {
 		about: "About",
 		services: "Services",
 		faq: "FAQ",
-		docs: "Docs",
+		"knowledge-base": "Knowledge Base",
 		blog: "Blog",
 		contact: "Contact",
 	};
@@ -292,8 +292,51 @@ async function ensureCmsDefaults() {
 	}
 }
 
+async function renameDocsLabelOnce() {
+  const marker = "migration:docs-label-knowledge-base";
+  if (await prisma.setting.findUnique({ where: { key: marker } })) return;
+
+  const [menu, footer, page] = await prisma.$transaction([
+    prisma.navigationItem.updateMany({ where: { label: "Docs", href: { in: ["/docs", "/knowledge-base"] }, deletedAt: null }, data: { label: "Knowledge Base" } }),
+    prisma.footerLink.updateMany({ where: { label: "Docs", href: { in: ["/docs", "/knowledge-base"] }, deletedAt: null }, data: { label: "Knowledge Base" } }),
+    prisma.page.updateMany({ where: { slug: { in: ["docs", "knowledge-base"] }, title: "Docs", deletedAt: null }, data: { title: "Knowledge Base", version: { increment: 1 } } }),
+    prisma.setting.create({ data: { key: marker, slug: marker, value: "1", status: "PUBLISHED", publishedAt: new Date(), version: 1 } }),
+  ]);
+  console.log("Docs label renamed:", menu.count, "menu,", footer.count, "footer,", page.count, "page");
+}
+
+async function moveDocsSlugOnce() {
+  const marker = "migration:docs-slug-knowledge-base";
+  if (await prisma.setting.findUnique({ where: { key: marker } })) return;
+
+  const oldPage = await prisma.page.findUnique({ where: { slug: "docs" } });
+  const newPage = await prisma.page.findUnique({ where: { slug: "knowledge-base" } });
+  if (oldPage && newPage) {
+    console.warn("Both docs and knowledge-base pages exist; slug move skipped. Merge them by hand.");
+    return;
+  }
+
+  await prisma.$transaction(async (tx) => {
+    if (oldPage) {
+      await tx.page.update({ where: { id: oldPage.id }, data: { slug: "knowledge-base", version: { increment: 1 } } });
+      const seo = await tx.seo.findUnique({ where: { slug: "docs" } });
+      if (seo && !(await tx.seo.findUnique({ where: { slug: "knowledge-base" } }))) {
+        await tx.seo.update({
+          where: { id: seo.id },
+          data: { slug: "knowledge-base", canonical: seo.canonical === "https://phause.com/docs" ? "https://phause.com/knowledge-base" : seo.canonical },
+        });
+      }
+    }
+    await tx.navigationItem.updateMany({ where: { href: "/docs", deletedAt: null }, data: { href: "/knowledge-base" } });
+    await tx.footerLink.updateMany({ where: { href: "/docs", deletedAt: null }, data: { href: "/knowledge-base" } });
+    await tx.setting.create({ data: { key: marker, slug: marker, value: "1", status: "PUBLISHED", publishedAt: new Date(), version: 1 } });
+  });
+  console.log("Docs page moved to /knowledge-base");
+}
+
 async function main() {
-	await ensurePages();
+	await moveDocsSlugOnce();
+        await ensurePages();
 	await ensureFaqs();
 	await ensureBlogPosts();
 	await ensureBootstrapAdmin();
@@ -301,6 +344,7 @@ async function main() {
 	await applyPhauseContentPack(prisma);
 	await applyContentPatches();
         await ensureDocArticles(prisma);
+        await renameDocsLabelOnce();
 }
 
 main()

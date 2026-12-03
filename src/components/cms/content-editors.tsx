@@ -463,7 +463,7 @@ export function PagesEditor({ pages }: { pages: PageRecord[] }) {
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const onDelete = async (page: PageRecord) => {
-    if (["home", "about", "contact", "services", "blog", "docs", "faq", "subscription", "registration"].includes(page.slug)) {
+    if (["home", "about", "contact", "services", "blog", "docs", "knowledge-base", "faq", "subscription", "registration"].includes(page.slug)) {
       setToast({ type: "error", message: "System pages cannot be deleted." });
       return;
     }
@@ -516,7 +516,7 @@ export function PagesEditor({ pages }: { pages: PageRecord[] }) {
       {toast ? <div className={`xl:col-span-2 rounded-xl border px-4 py-3 text-sm ${toast.type === "success" ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-100" : "border-rose-400/30 bg-rose-400/10 text-rose-100"}`} role="status">{toast.message}</div> : null}
       <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-6">
         <div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-bold text-white">Page list</h2>{!createView ? <button type="button" onClick={() => router.push("/studio/pages?view=create")} className="rounded-xl bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950">Add page</button> : null}</div>
-        <div className="mt-4 space-y-3">{pages.map((page) => <div key={page.id} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3"><div><div className="font-semibold text-white">{page.title}</div><div className="text-sm text-cyan-300">/{page.slug}</div></div><div className="flex gap-2"><button type="button" onClick={() => router.push(`/cms/pages/${page.slug}`)} className="rounded-full border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-sm text-cyan-200">Edit</button><button type="button" disabled={["home", "about", "contact", "services", "blog", "docs", "faq", "subscription", "registration"].includes(page.slug)} onClick={() => onDelete(page)} className="rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-sm text-red-200 disabled:cursor-not-allowed disabled:opacity-40">Delete</button></div></div>)}</div>
+        <div className="mt-4 space-y-3">{pages.map((page) => <div key={page.id} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3"><div><div className="font-semibold text-white">{page.title}</div><div className="text-sm text-cyan-300">/{page.slug}</div></div><div className="flex gap-2"><button type="button" onClick={() => router.push(`/cms/pages/${page.slug}`)} className="rounded-full border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-sm text-cyan-200">Edit</button><button type="button" disabled={["home", "about", "contact", "services", "blog", "docs", "knowledge-base", "faq", "subscription", "registration"].includes(page.slug)} onClick={() => onDelete(page)} className="rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-sm text-red-200 disabled:cursor-not-allowed disabled:opacity-40">Delete</button></div></div>)}</div>
       </div>
       {createView ? (
         <div>
