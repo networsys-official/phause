@@ -9,6 +9,7 @@ import { hasCmsRequestAccess } from "@/lib/cms-access";
 import { logger } from "@/shared/lib/logger";
 import { checkRateLimit } from "@/shared/lib/rate-limit";
 import { checkDataUrl } from "@/lib/upload-guard";
+import { findMediaUsages } from "@/features/media/media-usage";
 
 // SVG and PDF are left out on purpose: SVG can carry scripts.
 const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -209,25 +210,16 @@ export async function DELETE(request: NextRequest) {
 
     if (!id) return fail("Please choose a file to delete.", 400);
 
-    // Warn before removing a file that a page or blog post is using.
+    // Warn before removing a file that is used somewhere, and say where.
     if (!force) {
-      const usage = await prisma.media.findUnique({
-        where: { id },
-        select: {
-          _count: {
-            select: { pageBlocks: true, featuredPostLinks: true, ogPostLinks: true, thumbnailPostLinks: true },
-          },
-        },
-      });
-      const used = usage
-        ? usage._count.pageBlocks + usage._count.featuredPostLinks + usage._count.ogPostLinks + usage._count.thumbnailPostLinks
-        : 0;
-      if (used > 0) {
+      const usages = await findMediaUsages(id);
+      if (usages.length > 0) {
         return NextResponse.json(
           {
             success: false,
             code: "IN_USE",
-            message: `This file is used in ${used} place${used === 1 ? "" : "s"} on your site. Deleting it may leave a broken image.`,
+            message: `This image is used in ${usages.length} place${usages.length === 1 ? "" : "s"}. Deleting it may leave a broken image.`,
+            usages,
           },
           { status: 409 },
         );

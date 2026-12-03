@@ -102,17 +102,25 @@ async function resolveImage(
   }
 }
 
+type MediaUsage = { type: string; name: string; place: string; href: string };
+
 async function mediaRequest(method: string, body: Record<string, unknown>) {
   const response = await fetch("/api/media", {
     method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = (await response.json().catch(() => ({}))) as { message?: string; code?: string; duplicate?: boolean };
+  const data = (await response.json().catch(() => ({}))) as { message?: string; code?: string; duplicate?: boolean; usages?: MediaUsage[] };
   return { ok: response.ok, status: response.status, data };
 }
 
-export function MediaEditor({ media }: { media: MediaRecord[] }) {
+function MediaEditorInner({
+  media,
+  confirmInUse,
+}: {
+  media: MediaRecord[];
+  confirmInUse: (title: string, usages: MediaUsage[]) => Promise<boolean>;
+}) {
   const searchParams = useSearchParams();
   const view = searchParams.get("view");
   const [items, setItems] = useState<MediaRecord[]>(media);
@@ -292,12 +300,20 @@ export function MediaEditor({ media }: { media: MediaRecord[] }) {
   }
 
   async function removeItem(item: MediaRecord) {
-    if (!window.confirm(`Delete "${item.title}"?`)) return;
+    const check = (await fetch(`/api/media/usage?id=${encodeURIComponent(item.id)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)) as { usages?: MediaUsage[] } | null;
+    const usages = check?.usages ?? [];
+    if (usages.length > 0) {
+      if (!(await confirmInUse(item.title, usages))) return;
+    } else if (!window.confirm(`Delete "${item.title}"?`)) {
+      return;
+    }
     setError("");
     setMessage("");
-    let result = await mediaRequest("DELETE", { id: item.id });
+    let result = await mediaRequest("DELETE", { id: item.id, force: usages.length > 0 });
     if (result.status === 409 && result.data.code === "IN_USE") {
-      if (!window.confirm(`${result.data.message}\n\nDelete it anyway?`)) return;
+      if (!(await confirmInUse(item.title, result.data.usages ?? []))) return;
       result = await mediaRequest("DELETE", { id: item.id, force: true });
     }
     if (!result.ok) {
@@ -444,5 +460,54 @@ export function MediaEditor({ media }: { media: MediaRecord[] }) {
         </div>
       )}
     </div>
+  );
+}
+
+export function MediaEditor({ media }: { media: MediaRecord[] }) {
+  const [dialog, setDialog] = useState<{ title: string; usages: MediaUsage[]; resolve: (ok: boolean) => void } | null>(null);
+
+  const confirmInUse = (title: string, usages: MediaUsage[]) =>
+    new Promise<boolean>((resolve) => setDialog({ title, usages, resolve }));
+
+  const close = (ok: boolean) => {
+    dialog?.resolve(ok);
+    setDialog(null);
+  };
+
+  return (
+    <>
+      <MediaEditorInner media={media} confirmInUse={confirmInUse} />
+      {dialog ? (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4" onClick={() => close(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Image is in use"
+            className="w-full max-w-md rounded-2xl border border-slate-700 bg-[#0b1218] p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 className="text-lg font-semibold text-white">This image is in use</h2>
+            <p className="mt-1 text-sm text-slate-400">
+              &ldquo;{dialog.title}&rdquo; is used in {dialog.usages.length} place{dialog.usages.length === 1 ? "" : "s"}. Deleting it may leave a broken image.
+            </p>
+            <ul className="mt-4 max-h-60 space-y-2 overflow-y-auto">
+              {dialog.usages.map((use, index) => (
+                <li key={`${use.href}-${use.place}-${index}`} className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-slate-100">{use.name}</div>
+                    <div className="text-xs text-slate-400">{use.type} · {use.place}</div>
+                  </div>
+                  {use.href ? <a href={use.href} className="shrink-0 text-xs font-medium text-cyan-300 hover:text-cyan-200">Open</a> : null}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" onClick={() => close(false)} className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800">Cancel</button>
+              <button type="button" onClick={() => close(true)} className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-4 py-2 text-sm font-semibold text-rose-100 hover:bg-rose-500/25">Delete anyway</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
