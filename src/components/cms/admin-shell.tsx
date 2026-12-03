@@ -75,7 +75,21 @@ export function CmsShell({
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarCounts, setSidebarCounts] = useState<Record<string, number>>({});
   const userRole = session?.user?.role ?? "VIEWER";
-  const userName = session?.user?.name ?? "Team Member";
+  const [profileName, setProfileName] = useState<string | null>(null);
+  const userName = profileName || session?.user?.name || "Team Member";
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/cms/profile")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p: { name?: string | null } | null) => {
+        if (active && p?.name) setProfileName(p.name);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;

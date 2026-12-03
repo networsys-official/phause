@@ -38,7 +38,13 @@ export function validateSettingValue(key: string, value: string): string | null 
     return publishingModes.includes(normalized as (typeof publishingModes)[number]) ? null : "Choose a valid publishing mode.";
   }
   if (key === "timezone") {
-    return normalized && typeof Intl !== "undefined" ? null : "Choose a valid timezone.";
+    if (!normalized) return "Choose a valid timezone.";
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: normalized });
+      return null;
+    } catch {
+      return "Choose a valid timezone, for example Asia/Kolkata or UTC.";
+    }
   }
   if (key === "supportEmail") {
     if (!normalized) return null;
@@ -56,4 +62,9 @@ export function validateSettingValue(key: string, value: string): string | null 
     return "Secret and environment values cannot be stored here.";
   }
   return normalized.length <= 2000 ? null : "Value must be 2000 characters or fewer.";
+}
+
+/** System records that the settings screen and API never edit or delete. */
+export function isProtectedSettingKey(key: string) {
+  return key === "audit" || key.startsWith("contentPack:");
 }
