@@ -30,6 +30,19 @@ type BlogFormState = {
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/svg+xml"]);
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
+type FieldKey = "title" | "slug" | "excerpt" | "imageAlt" | "featuredImage" | "thumbnailImage" | "ogImage" | "body";
+
+/** Works out which field an error is about, from the messages the blog route throws. */
+function fieldFromMessage(message: string): FieldKey | null {
+  const m = message.toLowerCase();
+  if (m.includes("slug")) return "slug";
+  if (m.includes("title")) return "title";
+  if (m.includes("featured")) return "featuredImage";
+  if (m.includes("thumbnail")) return "thumbnailImage";
+  if (m.includes("og image")) return "ogImage";
+  return null;
+}
+
 const emptyForm: BlogFormState = {
   id: "",
   title: "",
@@ -87,12 +100,14 @@ function ImageUploadField({
   onUpload,
   onSelectFromLibrary,
   onClear,
+  invalid,
 }: {
   label: string;
   value: BlogImageField | null;
   onUpload: (file: File) => Promise<void>;
   onSelectFromLibrary: () => void;
   onClear: () => void;
+  invalid?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -112,7 +127,7 @@ function ImageUploadField({
   };
 
   return (
-    <div className="space-y-3 rounded-xl border border-slate-700 bg-slate-950/40 p-4">
+    <div data-invalid={invalid ? "true" : undefined} className={`space-y-3 rounded-xl border ${invalid ? "border-red-500 ring-1 ring-red-500/60" : "border-slate-700"} bg-slate-950/40 p-4`}>
       <div className="flex items-center justify-between">
         <label className="text-sm font-medium text-slate-200">{label}</label>
         <div className="flex gap-2 text-xs">
@@ -188,16 +203,20 @@ export default function BlogCmsPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const statusRef = useRef<HTMLDivElement | null>(null);
+  const [fieldError, setFieldError] = useState<{ field: FieldKey; message: string } | null>(null);
+  const ring = (field: FieldKey) => (fieldError?.field === field ? "border-red-500 ring-1 ring-red-500/60" : "border-slate-700");
 
   const sortedItems = useMemo(() => [...items].sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""))), [items]);
 
   useEffect(() => {
-    if (!message && !error) return;
-    const timer = window.setTimeout(() => {
-      setMessage(null);
-      setError(null);
-    }, 1000);
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(null), 4000);
     return () => window.clearTimeout(timer);
+  }, [message]);
+
+  useEffect(() => {
+    if (message || error) statusRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [message, error]);
 
   async function loadPosts() {
@@ -278,6 +297,14 @@ export default function BlogCmsPage() {
   };
 
   const savePostRequest = async () => {
+    setFieldError(null);
+    if (!form.title.trim()) {
+      setFieldError({ field: "title", message: "Title is required." });
+      setError("Title is required.");
+      setMessage(null);
+      return;
+    }
+
     const payload = {
       ...form,
       slug: form.slug || slugify(form.title),
@@ -303,7 +330,10 @@ export default function BlogCmsPage() {
       setForm(emptyForm);
       await loadPosts();
     } catch (caughtError) {
-      setError(caughtError instanceof Error ? caughtError.message : "Unable to save blog post");
+      const text = caughtError instanceof Error ? caughtError.message : "Unable to save blog post";
+      const field = fieldFromMessage(text);
+      setFieldError(field ? { field, message: text } : null);
+      setError(text);
       setMessage(null);
     }
   };
@@ -404,10 +434,8 @@ export default function BlogCmsPage() {
             </button>
           </div>
 
-          {message && <div className="mb-4 rounded-lg border border-emerald-800 bg-emerald-950/60 px-3 py-2 text-sm text-emerald-200">{message}</div>}
-          {error && <div className="mb-4 rounded-lg border border-red-800 bg-red-950/50 px-3 py-2 text-sm text-red-200">{error}</div>}
 
-          <div className="space-y-5">
+          <div className="space-y-5" onChange={() => { setFieldError(null); setError(null); }}>
             <div className="grid gap-4 md:grid-cols-2">
               <label className="space-y-2 text-sm text-slate-300 md:col-span-2">
                 <span>Title</span>
@@ -421,7 +449,8 @@ export default function BlogCmsPage() {
                       slug: !current.id && (!current.slug || current.slug === slugify(current.title)) ? (nextTitle.trim() ? slugify(nextTitle) : "") : current.slug,
                     }));
                   }}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white outline-none ring-0 placeholder:text-slate-500"
+                  data-invalid={fieldError?.field === "title" ? "true" : undefined}
+                  className={`w-full rounded-lg border ${ring("title")} bg-slate-950 px-3 py-2 text-white outline-none ring-0 placeholder:text-slate-500`}
                   placeholder="AI-powered service delivery"
                 />
               </label>
@@ -431,7 +460,8 @@ export default function BlogCmsPage() {
                 <input
                   value={form.slug}
                   onChange={(event) => setForm((current) => ({ ...current, slug: event.target.value }))}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white outline-none placeholder:text-slate-500"
+                  data-invalid={fieldError?.field === "slug" ? "true" : undefined}
+                  className={`w-full rounded-lg border ${ring("slug")} bg-slate-950 px-3 py-2 text-white outline-none placeholder:text-slate-500`}
                   placeholder="ai-powered-service-delivery"
                 />
               </label>
@@ -454,7 +484,8 @@ export default function BlogCmsPage() {
               <textarea
                 value={form.excerpt}
                 onChange={(event) => setForm((current) => ({ ...current, excerpt: event.target.value }))}
-                className="min-h-24 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white outline-none placeholder:text-slate-500"
+                data-invalid={fieldError?.field === "excerpt" ? "true" : undefined}
+                  className={`min-h-24 w-full rounded-lg border ${ring("excerpt")} bg-slate-950 px-3 py-2 text-white outline-none placeholder:text-slate-500`}
                 placeholder="Brief summary for the listing card and metadata."
               />
             </label>
@@ -464,7 +495,8 @@ export default function BlogCmsPage() {
               <input
                 value={form.imageAlt}
                 onChange={(event) => setForm((current) => ({ ...current, imageAlt: event.target.value }))}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white outline-none placeholder:text-slate-500"
+                data-invalid={fieldError?.field === "imageAlt" ? "true" : undefined}
+                  className={`w-full rounded-lg border ${ring("imageAlt")} bg-slate-950 px-3 py-2 text-white outline-none placeholder:text-slate-500`}
                 placeholder="Team reviewing a service dashboard"
               />
             </label>
@@ -472,6 +504,7 @@ export default function BlogCmsPage() {
             <div className="space-y-4">
               <ImageUploadField
                 label="Featured Image"
+                invalid={fieldError?.field === "featuredImage"}
                 value={form.featuredImage}
                 onUpload={(file) => handleImageUpload("featuredImage", file)}
                 onSelectFromLibrary={() => {
@@ -481,6 +514,7 @@ export default function BlogCmsPage() {
               />
               <ImageUploadField
                 label="Thumbnail Image"
+                invalid={fieldError?.field === "thumbnailImage"}
                 value={form.thumbnailImage}
                 onUpload={(file) => handleImageUpload("thumbnailImage", file)}
                 onSelectFromLibrary={() => {
@@ -490,6 +524,7 @@ export default function BlogCmsPage() {
               />
               <ImageUploadField
                 label="OG Image"
+                invalid={fieldError?.field === "ogImage"}
                 value={form.ogImage}
                 onUpload={(file) => handleImageUpload("ogImage", file)}
                 onSelectFromLibrary={() => {
@@ -504,10 +539,25 @@ export default function BlogCmsPage() {
               <textarea
                 value={form.body}
                 onChange={(event) => setForm((current) => ({ ...current, body: event.target.value }))}
-                className="min-h-72 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white outline-none placeholder:text-slate-500"
+                data-invalid={fieldError?.field === "body" ? "true" : undefined}
+                  className={`min-h-72 w-full rounded-lg border ${ring("body")} bg-slate-950 px-3 py-2 text-white outline-none placeholder:text-slate-500`}
                 placeholder="Write the article body here..."
               />
             </label>
+
+            <div ref={statusRef} aria-live="polite" className="space-y-3">
+              {message && <div role="status" className="rounded-lg border border-emerald-800 bg-emerald-950/60 px-3 py-2 text-sm text-emerald-200">{message}</div>}
+              {error && (
+                <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-red-800 bg-red-950/50 px-3 py-2 text-sm text-red-200">
+                  <span>{error}</span>
+                  {fieldError ? (
+                    <button type="button" className="shrink-0 text-xs font-medium text-red-100 underline" onClick={() => document.querySelector<HTMLElement>('[data-invalid="true"]')?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+                      Show field
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            </div>
 
             <button type="button" onClick={() => void savePost()} disabled={saving} className="rounded-lg bg-cyan-500 px-4 py-2.5 font-medium text-slate-950 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-60">
               {saving ? "Saving..." : form.id ? "Save changes" : "Create post"}
