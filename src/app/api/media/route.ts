@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const mediaRecords = await prisma.media.findMany({
-      where: { deletedAt: null },
+      where: { deletedAt: null, mimeType: { startsWith: "image/" } },
       orderBy: { createdAt: "desc" }, // newest first, so new uploads are never cut off
       take: 200,
     });

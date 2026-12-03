@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { DocArticleView, DocItem } from "@/features/docs/docs-types";
+import { getVideoEmbed, type DocArticleView, type DocItem } from "@/features/docs/docs-types";
 import { DocsSidebar, type SidebarGroup } from "./docs-sidebar";
 
 type NavLink = { slug: string; title: string } | null;
@@ -91,6 +91,7 @@ function Items({ items }: { items: DocItem[] }) {
 export function DocArticle({ article, groups, prev, next }: { article: DocArticleView; groups: SidebarGroup[]; prev: NavLink; next: NavLink }) {
   const updated = new Date(article.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const hasTip = Boolean(article.tipTitle || article.tipText);
+  const video = getVideoEmbed(article.videoUrl);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-200">
@@ -120,7 +121,7 @@ export function DocArticle({ article, groups, prev, next }: { article: DocArticl
 
           <div className="mt-5 flex flex-wrap gap-3 text-xs text-slate-400">
             <span className="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 text-cyan-200">{article.category}</span>
-            <span className="rounded-full border border-white/10 px-3 py-1">{article.steps.length} sections</span>
+            <span className="rounded-full border border-white/10 px-3 py-1">{article.steps.length} {article.steps.length === 1 ? "section" : "sections"}</span>
             <span className="rounded-full border border-white/10 px-3 py-1">{article.readMinutes} min read</span>
             {article.videoUrl ? <span className="rounded-full border border-white/10 px-3 py-1">Video tutorial</span> : null}
             <span className="rounded-full border border-white/10 px-3 py-1">Updated {updated}</span>
@@ -128,11 +129,21 @@ export function DocArticle({ article, groups, prev, next }: { article: DocArticl
 
           {article.intro ? <p className="mt-8 whitespace-pre-line border-l-2 border-cyan-400/60 pl-5 text-base leading-7 text-slate-300">{article.intro}</p> : null}
 
-          {article.videoUrl ? (
+          {video ? (
             <section id="video" className="mt-8 scroll-mt-28">
-              <div className="overflow-hidden rounded-2xl border border-white/10 bg-black shadow-xl shadow-black/30">
-                <video controls preload="metadata" playsInline className="aspect-video w-full bg-black" src={article.videoUrl} />
-              </div>
+              {video.kind === "file" ? (
+                <div className="overflow-hidden rounded-2xl border border-white/10 bg-black shadow-xl shadow-black/30">
+                  <video controls preload="metadata" playsInline className="aspect-video w-full bg-black" src={video.src} />
+                </div>
+              ) : video.kind === "iframe" ? (
+                <div className="aspect-video overflow-hidden rounded-2xl border border-white/10 bg-black shadow-xl shadow-black/30">
+                  <iframe src={video.src} title={`Video tutorial: ${article.title}`} loading="lazy" allowFullScreen className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen" />
+                </div>
+              ) : (
+                <a href={video.src} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-5 py-3 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/20">
+                  Watch the video tutorial ↗
+                </a>
+              )}
               <p className="mt-3 text-center text-xs text-slate-500">Video tutorial: {article.title}</p>
             </section>
           ) : null}

@@ -70,7 +70,7 @@ export function DocsBrowser({ cards }: { cards: DocCard[] }) {
             <p className="mt-2 flex-1 text-sm leading-6 text-slate-400">{card.summary}</p>
             <div className="mt-5 flex items-center justify-between text-xs text-slate-500">
               <span>
-                {card.stepCount} sections · {card.readMinutes} min read
+                {card.stepCount} {card.stepCount === 1 ? "section" : "sections"} · {card.readMinutes} min read
               </span>
               <span className="text-cyan-300 transition group-hover:translate-x-1">Read guide →</span>
             </div>

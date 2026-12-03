@@ -110,3 +110,45 @@ export function parseArticleInput(payload: Record<string, unknown>) {
     status: String(payload.status ?? "DRAFT").toUpperCase() === "PUBLISHED" ? ("PUBLISHED" as const) : ("DRAFT" as const),
   };
 }
+
+export type VideoEmbed = { kind: "file" | "iframe" | "link"; src: string };
+
+/** Turns what an editor pasted (file path, YouTube, Vimeo, Loom, Drive, mp4 link) into something we can play. */
+export function getVideoEmbed(raw: string): VideoEmbed | null {
+  const url = (raw ?? "").trim();
+  if (!url) return null;
+  if (url.startsWith("/") || /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(url) || url.includes("/api/media/file/")) {
+    return { kind: "file", src: url };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { kind: "link", src: url };
+  }
+  const host = parsed.hostname.replace(/^www\./, "");
+  const id = (value: string | null | undefined) => (value && /^[\w-]+$/.test(value) ? value : null);
+  const iframe = (src: string): VideoEmbed => ({ kind: "iframe", src });
+
+  if (host === "youtu.be") {
+    const v = id(parsed.pathname.slice(1));
+    if (v) return iframe(`https://www.youtube-nocookie.com/embed/${v}`);
+  }
+  if (host.endsWith("youtube.com")) {
+    const v = id(parsed.searchParams.get("v")) ?? id(parsed.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]+)/)?.[1]);
+    if (v) return iframe(`https://www.youtube-nocookie.com/embed/${v}`);
+  }
+  if (host === "vimeo.com" || host === "player.vimeo.com") {
+    const v = id(parsed.pathname.match(/(\d{5,})/)?.[1]);
+    if (v) return iframe(`https://player.vimeo.com/video/${v}`);
+  }
+  if (host === "loom.com") {
+    const v = id(parsed.pathname.match(/^\/(?:share|embed)\/([\w-]+)/)?.[1]);
+    if (v) return iframe(`https://www.loom.com/embed/${v}`);
+  }
+  if (host === "drive.google.com") {
+    const v = id(parsed.pathname.match(/\/file\/d\/([\w-]+)/)?.[1]);
+    if (v) return iframe(`https://drive.google.com/file/d/${v}/preview`);
+  }
+  return { kind: "link", src: url };
+}
