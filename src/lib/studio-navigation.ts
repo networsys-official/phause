@@ -13,7 +13,7 @@ export const STUDIO_NAV_ITEMS: StudioNavItem[] = [
   { href: "/studio", label: "Overview", group: "Workspace" },
   { href: "/studio/pages", label: "Pages", group: "Workspace" },
   { href: "/studio/blog", label: "Blog", group: "Workspace" },
-  { href: "/studio/docs", label: "Docs", group: "Workspace" },
+  { href: "/studio/docs", label: "Knowledge Base", group: "Workspace" },
   { href: "/studio/faqs", label: "FAQs", group: "Workspace" },
   { href: "/studio/services", label: "Services", group: "Workspace" },
   { href: "/studio/media", label: "Media", group: "Studio" },

@@ -111,7 +111,7 @@ export function DocArticle({ article, groups, prev, next }: { article: DocArticl
 
         <article className="min-w-0">
           <div className="text-sm text-slate-500">
-            <Link href="/docs" className="hover:text-cyan-200">Docs</Link>
+            <Link href="/docs" className="hover:text-cyan-200">Knowledge Base</Link>
             <span className="mx-2">/</span>
             <span className="text-slate-300">{article.category}</span>
           </div>

@@ -5,7 +5,7 @@ import { GenericCmsResourceCreator } from "@/components/cms/resource-manager";
 
 const resources = [
   { href: "/cms/blog", label: "Blog", description: "Publish articles and route them through /blog/[slug]." },
-  { href: "/cms/docs", label: "Docs", description: "Maintain documentation and knowledge base entries." },
+  { href: "/cms/docs", label: "Knowledge Base", description: "Maintain documentation and knowledge base entries." },
   { href: "/cms/faqs", label: "FAQs", description: "Manage help and support entries for the public FAQ view." },
   { href: "/cms/services", label: "Services", description: "Create service offers and service detail content." },
   { href: "/cms/testimonials", label: "Testimonials", description: "Curate client quotes and trust signals." },

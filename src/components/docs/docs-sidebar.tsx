@@ -4,9 +4,9 @@ export type SidebarGroup = { category: string; articles: { slug: string; title: 
 
 export function DocsSidebar({ groups, activeSlug }: { groups: SidebarGroup[]; activeSlug?: string }) {
   return (
-    <nav aria-label="Documentation" className="space-y-6">
+    <nav aria-label="Knowledge Base" className="space-y-6">
       <Link href="/docs" className="flex items-center gap-2 text-sm font-semibold text-white hover:text-cyan-200">
-        <span aria-hidden>←</span> All documentation
+        <span aria-hidden>←</span> All articles
       </Link>
       {groups.map((group) => (
         <div key={group.category}>

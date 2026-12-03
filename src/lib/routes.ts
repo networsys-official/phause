@@ -26,7 +26,7 @@ export const NAV_LINKS: { label: string; href: string }[] = [
   { label: "Solutions", href: ROUTES.solutions },
   { label: "About Us", href: ROUTES.about },
   { label: "Resources", href: ROUTES.blog },
-  { label: "Docs", href: ROUTES.docs },
+  { label: "Knowledge Base", href: ROUTES.docs },
   { label: "Pricing", href: ROUTES.subscription },
   { label: "Contact Us", href: ROUTES.contact },
 ];
@@ -36,7 +36,7 @@ export const FOOTER_QUICK_LINKS: { label: string; href: string }[] = [
   { label: "About Us", href: ROUTES.about },
   { label: "Services", href: ROUTES.services },
   { label: "Blog", href: ROUTES.blog },
-  { label: "Docs", href: ROUTES.docs },
+  { label: "Knowledge Base", href: ROUTES.docs },
   { label: "Subscription", href: ROUTES.subscription },
   { label: "FAQ", href: ROUTES.faq },
   { label: "Contact Us", href: ROUTES.contact },

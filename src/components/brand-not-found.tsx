@@ -17,7 +17,7 @@ const popularDestinations = [
   { label: "Dashboard", href: "/studio" },
   { label: "Services", href: "/services" },
   { label: "Blog", href: "/blog" },
-  { label: "Documentation", href: "/docs" },
+  { label: "Knowledge Base", href: "/docs" },
   { label: "Contact", href: "/contact" },
 ];
 
@@ -111,7 +111,7 @@ export function BrandNotFound() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900/70 px-5 py-3 text-sm font-semibold text-slate-100 transition hover:border-cyan-400/40 hover:text-cyan-200"
                 >
                   <BookOpen className="h-4 w-4" />
-                  Open Documentation
+                  Open Knowledge Base
                 </Link>
               </motion.div>
 

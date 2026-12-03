@@ -10,7 +10,7 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const article = await getPublishedDoc(slug);
-  return article ? { title: article.title, description: article.summary || undefined } : { title: "Documentation" };
+  return article ? { title: article.title, description: article.summary || undefined } : { title: "Knowledge Base" };
 }
 
 export default async function DocArticlePage({ params }: Params) {

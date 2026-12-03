@@ -5,7 +5,7 @@ import { listPublishedDocs } from "@/features/docs/docs-service";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Documentation",
+  title: "Knowledge Base",
   description: "Step-by-step guides for running phishing simulations, templates, campaigns, tracking and reports in Phause.",
 };
 

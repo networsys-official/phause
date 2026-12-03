@@ -246,8 +246,8 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
     <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <nav className="text-xs text-slate-500" aria-label="Breadcrumb">Studio <span className="mx-1">/</span> <span className="text-slate-300">Docs</span></nav>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Documentation</h1>
+          <nav className="text-xs text-slate-500" aria-label="Breadcrumb">Studio <span className="mx-1">/</span> <span className="text-slate-300">Knowledge Base</span></nav>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Knowledge Base</h1>
           <p className="mt-1 text-sm text-slate-400">Guides and tutorials shown at <span className="font-mono text-slate-300">/docs</span>. Only published articles are public.</p>
         </div>
         <button type="button" onClick={() => load(blank())} className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-400">
