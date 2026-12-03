@@ -614,3 +614,26 @@ enum LeadStatus {
   CLOSED_LOST
   SPAM
 }
+
+model DocArticle {
+  id            String        @id @default(cuid())
+  slug          String        @unique
+  title         String
+  category      String        @default("General")
+  summary       String?
+  intro         String?
+  steps         Json
+  bestPractices Json
+  tipTitle      String?
+  tipText       String?
+  readMinutes   Int           @default(3)
+  position      Int           @default(0)
+  status        ContentStatus @default(DRAFT)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  publishedAt   DateTime?
+  deletedAt     DateTime?
+  version       Int           @default(1)
+
+  @@index([status, position])
+}

@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import { defaultFooterSeed, defaultNavigationSeed, homeHeroSeed, liveSiteDefaults } from "../src/features/cms/seed-defaults";
 import { applyPhauseContentPack } from "./phause-content-seed";
 import { applyContentPatches } from "../src/features/cms/content-patches";
+import { ensureDocArticles } from "../src/features/docs/docs-seed";
 
 const defaultFaqs = [
 	{
@@ -299,6 +300,7 @@ async function main() {
 	await ensureCmsDefaults();
 	await applyPhauseContentPack(prisma);
 	await applyContentPatches();
+        await ensureDocArticles(prisma);
 }
 
 main()
