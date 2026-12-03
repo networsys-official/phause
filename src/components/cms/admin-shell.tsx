@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { CmsSearch } from "@/components/cms/cms-search";
 import { cn } from "@/lib/utils";
 import { buildSidebarStatusCounts, getSidebarStatusCount, getStudioActionLink, getStudioPageActions, STUDIO_NAV_ITEMS, validateStudioNavigation } from "@/lib/studio-navigation";
 
@@ -276,19 +277,7 @@ export function CmsShell({
                   <Menu size={16} />
                 </button>
 
-                <div className="relative w-full xl:w-[420px]">
-                  <input
-                    type="search"
-                    placeholder="Search content, pages, blog, media..."
-                    className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 py-2.5 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-500/60 focus:ring-2 focus:ring-cyan-500/20"
-                  />
-                  <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
-                      <circle cx="11" cy="11" r="6" />
-                      <path d="M16 16L21 21" strokeLinecap="round" />
-                    </svg>
-                  </div>
-                </div>
+                <CmsSearch />
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
