@@ -1,5 +1,7 @@
 "use client";
 
+import { FormsManager } from "@/components/cms/forms-manager";
+
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -671,20 +673,6 @@ export function SettingsEditor({ settings }: { settings: Array<{ id: string; key
   );
 }
 
-export function FormsEditor({ forms }: { forms: Array<{ id: string; name: string; slug: string; status: string; fields: unknown[]; usedOn?: string[] }> }) {
-  const searchParams = useSearchParams();
-  const [createMode, setCreateMode] = useState(false);
-  const view = createMode || searchParams.get("view") === "create" ? "create" : "list";
-  if (view === "create") return <FormCreateEditor existingSlugs={forms.map((form) => form.slug)} />;
-  return <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-6">
-    <div className="flex items-center justify-between"><h2 className="text-xl font-bold text-white">Forms</h2><button type="button" onClick={() => setCreateMode(true)} className="rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1.5 text-sm text-cyan-200">Create form</button></div>
-    <div className="mt-4 space-y-2">{forms.map((form) => <div key={form.id} className="rounded-xl border border-white/10 bg-slate-950 px-4 py-3">
-      <div className="font-semibold text-white">{form.name}</div>
-      <div className="mt-1 truncate text-xs text-cyan-300">/{form.slug} · {form.status} · {form.fields.length} fields</div>
-      {form.status === "PUBLISHED" ? <>
-        <div className="mt-1 text-xs text-cyan-200">Used on: {form.usedOn?.length ? form.usedOn.join(", ") : "none"}</div>
-        <div className="mt-2 flex gap-2"><span className="text-xs text-cyan-200">/forms/{form.slug}</span><button type="button" onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}/forms/${form.slug}`)} className="rounded-lg border border-cyan-400/30 px-2 py-1 text-xs text-cyan-200">Copy link</button><a href={`/forms/${form.slug}`} className="rounded-lg border border-white/15 px-2 py-1 text-xs text-white">Open</a></div>
-      </> : <div className="mt-1 text-xs text-slate-400">Publish to get a public link</div>}
-    </div>)}</div>
-  </div>;
+export function FormsEditor({ forms }: { forms: Array<{ id: string; name: string; slug: string; status: string; fields: unknown[]; version?: number; usedOn?: string[] }> }) {
+  return <FormsManager forms={forms} />;
 }

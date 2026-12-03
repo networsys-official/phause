@@ -22,6 +22,7 @@ export default async function CmsFormsPage() {
           name: form.name,
           slug: form.slug,
           status: form.status,
+          version: form.version,
           fields: Array.isArray(form.fields) ? form.fields : [],
           usedOn: pages.filter((page) => page.blocks.some((block) => {
             const props = block.props as Record<string, unknown>;

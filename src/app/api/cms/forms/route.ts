@@ -9,7 +9,7 @@ import { hasCmsRequestAccess } from "@/lib/cms-access";
 import { logger } from "@/shared/lib/logger";
 import { checkRateLimit } from "@/shared/lib/rate-limit";
 import { isSystemPageSlug } from "@/features/cms/page-menu-service";
-import { cmsFormCreateSchema } from "@/features/cms/form-schema";
+import { cmsFormCreateSchema, cmsFormUpdateSchema, toStoredField } from "@/features/cms/form-schema";
 
 function canAccess(request: NextRequest) {
   return hasCmsRequestAccess(request.headers);
@@ -47,14 +47,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: `A form with slug "${parsed.slug}" already exists.` }, { status: 409 });
     }
 
-    const fields = parsed.fields.map((field) => ({
-      key: field.key,
-      label: field.label,
-      type: field.type === "phone" ? "tel" : field.type,
-      placeholder: field.placeholder,
-      ...(field.required ? { required: true } : {}),
-      ...((field.type === "select" || field.type === "radio") ? { options: field.options } : {}),
-    }));
+    const fields = parsed.fields.map(toStoredField);
 
     const form = await prisma.$transaction(async (tx) => {
       const created = await tx.form.create({
@@ -175,32 +168,46 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
-    const id = String((body as { id?: string }).id ?? "");
-    const slug = String((body as { slug?: string }).slug ?? "");
+    const parsed = cmsFormUpdateSchema.parse(await request.json());
+    const fields = parsed.fields.map(toStoredField);
 
-    const payload = body as { id?: string; slug?: string; name?: string; fields?: unknown[]; status?: string };
-    const status = typeof payload.status === "string" ? (payload.status as "DRAFT" | "PUBLISHED" | "ARCHIVED" | "SCHEDULED") : "PUBLISHED";
-    const form = await prisma.form.upsert({
-      where: { slug: slug || id || "untitled-form" },
-      update: {
-        name: String(payload.name ?? "Untitled form"),
-        fields: Array.isArray(payload.fields) ? (payload.fields as Prisma.InputJsonValue) : [],
-        status,
+    // Only saves if nobody changed the form since it was opened.
+    const result = await prisma.form.updateMany({
+      where: { id: parsed.id, deletedAt: null, version: parsed.version },
+      data: {
+        name: parsed.name,
+        fields: fields as Prisma.InputJsonValue,
+        status: parsed.status,
+        publishedAt: parsed.status === "PUBLISHED" ? new Date() : null,
         version: { increment: 1 },
-      },
-      create: {
-        slug: slug || String(payload.name ?? "untitled-form"),
-        name: String(payload.name ?? "Untitled form"),
-        fields: Array.isArray(payload.fields) ? (payload.fields as Prisma.InputJsonValue) : [],
-        status,
-        version: 1,
       },
     });
 
-    revalidateCmsState();
+    if (result.count === 0) {
+      const exists = await prisma.form.findFirst({ where: { id: parsed.id, deletedAt: null }, select: { id: true } });
+      return NextResponse.json(
+        { success: false, message: exists ? "This form was changed in another tab. Reload the page and try again." : "This form no longer exists." },
+        { status: exists ? 409 : 404 },
+      );
+    }
+
+    const form = await prisma.form.findUnique({ where: { id: parsed.id } });
+    await prisma.auditLog.create({
+      data: {
+        entityType: "Form",
+        entityId: parsed.id,
+        action: parsed.status === "PUBLISHED" ? "PUBLISH" : "UPDATE",
+        metadata: { slug: form?.slug, status: parsed.status, fieldCount: fields.length },
+        formId: parsed.id,
+      },
+    });
+
+    revalidateCmsState(form?.slug);
     return NextResponse.json({ success: true, form });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ success: false, message: error.issues[0]?.message ?? "Invalid form data.", issues: error.issues }, { status: 400 });
+    }
     logger.error("Form update failed", { error: error instanceof Error ? error.message : "Unknown error" });
     return NextResponse.json({ success: false, message: "Form update failed." }, { status: 500 });
   }

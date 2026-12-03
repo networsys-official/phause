@@ -1,6 +1,8 @@
 import { z } from "zod";
 
-export const publicFormFieldTypes = ["text", "email", "phone", "tel", "textarea", "select", "radio", "checkbox", "number", "date"] as const;
+import { validateFieldValue } from "@/features/cms/form-validation";
+
+export const publicFormFieldTypes = ["text", "email", "phone", "tel", "textarea", "select", "radio", "checkbox", "number", "date", "url"] as const;
 
 export type PublicFormField = {
   key: string;
@@ -9,7 +11,16 @@ export type PublicFormField = {
   placeholder?: string;
   required?: boolean;
   options?: string[];
+  helpText?: string;
+  minLength?: number;
+  maxLength?: number;
+  min?: number;
+  max?: number;
+  pattern?: string;
+  patternMessage?: string;
 };
+
+const PATTERN_TYPES = new Set(["text", "textarea", "email", "phone", "tel", "url"]);
 
 export const publicFormFieldSchema = z.object({
   key: z.string().trim().min(1).regex(/^[a-z][a-z0-9_]*$/i),
@@ -18,9 +29,33 @@ export const publicFormFieldSchema = z.object({
   placeholder: z.string().default(""),
   required: z.boolean().optional().default(false),
   options: z.array(z.string().trim().min(1)).optional().default([]),
+  helpText: z.string().max(300).optional(),
+  minLength: z.number().int().min(0).max(5000).optional(),
+  maxLength: z.number().int().min(1).max(5000).optional(),
+  min: z.number().finite().optional(),
+  max: z.number().finite().optional(),
+  pattern: z.string().max(200).optional(),
+  patternMessage: z.string().max(200).optional(),
 }).superRefine((field, ctx) => {
   if ((field.type === "select" || field.type === "radio") && (!field.options || field.options.length === 0)) {
     ctx.addIssue({ code: "custom", path: ["options"], message: "Select and radio fields require options." });
+  }
+  if (field.minLength !== undefined && field.maxLength !== undefined && field.minLength > field.maxLength) {
+    ctx.addIssue({ code: "custom", path: ["minLength"], message: "Minimum length cannot be larger than maximum length." });
+  }
+  if (field.min !== undefined && field.max !== undefined && field.min > field.max) {
+    ctx.addIssue({ code: "custom", path: ["min"], message: "Minimum value cannot be larger than maximum value." });
+  }
+  if (field.pattern) {
+    if (!PATTERN_TYPES.has(field.type)) {
+      ctx.addIssue({ code: "custom", path: ["pattern"], message: "A custom pattern only works on text, email, phone, URL and textarea fields." });
+    } else {
+      try {
+        new RegExp(field.pattern);
+      } catch {
+        ctx.addIssue({ code: "custom", path: ["pattern"], message: "The custom pattern is not a valid expression." });
+      }
+    }
   }
 });
 
@@ -36,43 +71,36 @@ export function parsePublicFormFields(value: unknown): PublicFormField[] {
   return publicFormFieldsSchema.parse(value);
 }
 
+function normalizeValue(field: PublicFormField, raw: unknown) {
+  if (field.type === "checkbox") return raw === true;
+  if (raw === undefined || raw === null) return field.type === "number" ? undefined : "";
+  const text = typeof raw === "string" ? raw.trim() : String(raw);
+  if (field.type === "number") return text === "" ? undefined : Number(text);
+  return text;
+}
+
 export function buildPublicFormSubmissionSchema(fields: PublicFormField[]) {
   const shape: Record<string, z.ZodTypeAny> = {};
 
   for (const field of fields) {
-    let fieldSchema: z.ZodTypeAny;
-
-    if (field.type === "email") {
-      fieldSchema = z.string().trim().email("Enter a valid email address.").max(254);
-    } else if (field.type === "phone" || field.type === "tel") {
-      fieldSchema = z.string().trim().max(40);
-    } else if (field.type === "textarea") {
-      fieldSchema = z.string().trim().max(5000);
-    } else if (field.type === "number") {
-      fieldSchema = z.preprocess((value) => {
-        if (typeof value === "string" && value.trim() !== "") return Number(value);
-        return value;
-      }, z.number().finite());
-    } else if (field.type === "date") {
-      fieldSchema = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date.");
-    } else if (field.type === "select" || field.type === "radio") {
-      fieldSchema = z.enum(field.options as [string, ...string[]]);
-    } else if (field.type === "checkbox") {
-      fieldSchema = z.boolean();
-    } else {
-      fieldSchema = z.string().trim().max(500);
-    }
-
-    if (!field.required) {
-      if (field.type === "checkbox") fieldSchema = fieldSchema.optional().default(false);
-      else if (field.type === "number") fieldSchema = fieldSchema.optional();
-      else fieldSchema = z.union([fieldSchema, z.literal("")]).optional().default("");
-    }
-
-    shape[field.key] = fieldSchema;
+    shape[field.key] = z
+      .unknown()
+      .superRefine((raw, ctx) => {
+        const message = validateFieldValue(field, raw);
+        if (message) ctx.addIssue({ code: "custom", message });
+      })
+      .transform((raw) => normalizeValue(field, raw));
   }
 
-  return z.object(shape).strict();
+  const strict = z.object(shape).strict();
+
+  // A missing key is treated as an empty value, so "required" is always enforced.
+  return z.preprocess((input) => {
+    if (typeof input !== "object" || input === null || Array.isArray(input)) return input;
+    const filled: Record<string, unknown> = { ...(input as Record<string, unknown>) };
+    for (const field of fields) if (!(field.key in filled)) filled[field.key] = undefined;
+    return filled;
+  }, strict);
 }
 
 export function valuesForLead(values: Record<string, unknown>) {
