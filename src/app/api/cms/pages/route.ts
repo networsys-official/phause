@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { z } from "zod";
 
 import { prisma } from "@/infrastructure/database/prisma";
-import { normalizePageInput, normalizeSlug } from "@/features/cms/cms-service";
+import { normalizePageInput, normalizeSlug, slugToHref } from "@/features/cms/cms-service";
 import { hasCmsRequestAccess } from "@/lib/cms-access";
 import { logger } from "@/shared/lib/logger";
 import { checkRateLimit } from "@/shared/lib/rate-limit";
@@ -480,8 +480,8 @@ export async function DELETE(request: NextRequest) {
 
     const deletedAt = new Date();
     const deletedPage = await prisma.$transaction(async (tx) => {
-      await tx.navigationItem.updateMany({ where: { pageId: page.id, deletedAt: null }, data: { deletedAt } });
-      await tx.footerLink.updateMany({ where: { pageId: page.id, deletedAt: null }, data: { deletedAt } });
+      await tx.navigationItem.updateMany({ where: { deletedAt: null, OR: [{ pageId: page.id }, { href: { in: [slugToHref(page.slug), `/${page.slug}`, `/${page.slug}/`] } }] }, data: { deletedAt } });
+      await tx.footerLink.updateMany({ where: { deletedAt: null, OR: [{ pageId: page.id }, { href: { in: [slugToHref(page.slug), `/${page.slug}`, `/${page.slug}/`] } }] }, data: { deletedAt } });
       const result = await tx.page.update({
         where: { id: page.id },
         data: { deletedAt, status: "ARCHIVED", updatedAt: deletedAt },

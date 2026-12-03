@@ -37,6 +37,7 @@ export async function PUT(request: NextRequest) {
     const payload = await request.json();
     const navKey = String(payload.key ?? "main");
     const items = normalizeNavigationItems(payload.items ?? []);
+    const removedIds: string[] = Array.isArray(payload.removedIds) ? payload.removedIds.map((value: unknown) => String(value)) : [];
 
     await prisma.$transaction(async (tx) => {
       const record = await tx.navigation.upsert({
@@ -45,10 +46,15 @@ export async function PUT(request: NextRequest) {
         create: { key: navKey, label: String(payload.label ?? "Main navigation"), href: "/", position: 0, slug: `${navKey}-navigation`, status: "PUBLISHED", version: 1 },
       });
 
+      if (removedIds.length) {
+        await tx.navigationItem.updateMany({ where: { id: { in: removedIds }, navigationId: record.id, deletedAt: null }, data: { deletedAt: new Date() } });
+      }
+
       await Promise.all(
         items.map(async (item) => {
           let linkedPage = null;
           if (item.pageId) linkedPage = await tx.page.findUnique({ where: { id: item.pageId } });
+          if (item.pageId && (!linkedPage || linkedPage.deletedAt)) return;
           const href = linkedPage ? slugToHref(linkedPage.slug) : item.href;
           const existingItem = item.pageId
             ? await tx.navigationItem.findFirst({ where: { navigationId: record.id, pageId: item.pageId, deletedAt: null } })

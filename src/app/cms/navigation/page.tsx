@@ -2,6 +2,8 @@ import { prisma } from "@/infrastructure/database/prisma";
 import { NavigationEditor } from "@/components/cms/content-editors";
 import { CmsShell } from "@/components/cms/admin-shell";
 
+export const dynamic = "force-dynamic";
+
 export default async function CmsNavigationPage() {
   const navigation = await prisma.navigation.findFirst({
     where: { key: "main", deletedAt: null },
@@ -12,7 +14,7 @@ export default async function CmsNavigationPage() {
     ? {
         key: navigation.key,
         label: navigation.label,
-        items: navigation.items.map((item) => ({ id: item.id, pageId: item.pageId, pageTitle: item.page?.title ?? null, label: item.label, href: item.href, position: item.position })),
+        items: navigation.items.filter((item) => !item.page?.deletedAt).map((item) => ({ id: item.id, pageId: item.pageId, pageTitle: item.page?.title ?? null, label: item.label, href: item.href, position: item.position })),
       }
     : {
         key: "main",
