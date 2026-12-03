@@ -4,6 +4,7 @@ import { revalidateCmsState } from "@/features/cms/cms-revalidation";
 
 import { fallbackBlogPosts } from "@/lib/blog";
 import { prisma } from "@/infrastructure/database/prisma";
+import { hasCmsRequestAccess } from "@/lib/cms-access";
 
 const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/svg+xml"]);
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -118,10 +119,11 @@ async function resolveMediaId(mediaRef: { id?: string; url?: string; altText?: s
   return null;
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const canSeeDrafts = new URL(request.url).searchParams.get("scope") === "cms" && hasCmsRequestAccess(request.headers);
   try {
     const posts = await prisma.post.findMany({
-      where: { status: "PUBLISHED", deletedAt: null },
+      where: canSeeDrafts ? { deletedAt: null } : { status: "PUBLISHED", deletedAt: null },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
@@ -177,6 +179,13 @@ export async function POST(request: NextRequest) {
     const payload = await request.json();
     const nextPost = normalizePost(payload);
 
+    const clash = await prisma.post.findFirst({ where: { slug: nextPost.slug }, select: { id: true } });
+    if (clash) throw new Error("A post with this slug already exists. Change the slug, or edit the existing post.");
+
+    const sameTitle = (await prisma.post.findMany({ where: { deletedAt: null }, select: { title: true } }))
+      .some((row) => row.title.trim().toLowerCase() === nextPost.title.toLowerCase());
+    if (sameTitle) throw new Error("A post with this title already exists. Edit that post instead, or use a different title.");
+
     const created = await prisma.post.create({
       data: {
         title: nextPost.title,
@@ -195,7 +204,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       item: created,
-      items: await prisma.post.findMany({ orderBy: { createdAt: "desc" } }),
+      items: await prisma.post.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "desc" } }),
       message: "✅ Blog post created",
     });
   } catch (error) {
@@ -218,6 +227,13 @@ export async function PUT(request: NextRequest) {
       throw new Error("Post id is required");
     }
 
+    const clash = await prisma.post.findFirst({ where: { slug: nextPost.slug, id: { not: nextPost.id } }, select: { id: true } });
+    if (clash) throw new Error("Another post already uses this slug. Change the slug.");
+
+    const sameTitle = (await prisma.post.findMany({ where: { deletedAt: null, id: { not: nextPost.id } }, select: { title: true } }))
+      .some((row) => row.title.trim().toLowerCase() === nextPost.title.toLowerCase());
+    if (sameTitle) throw new Error("A post with this title already exists. Edit that post instead, or use a different title.");
+
     const updated = await prisma.post.update({
       where: { id: nextPost.id },
       data: {
@@ -237,7 +253,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({
       success: true,
       item: updated,
-      items: await prisma.post.findMany({ orderBy: { createdAt: "desc" } }),
+      items: await prisma.post.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "desc" } }),
       message: "✅ Blog post updated",
     });
   } catch (error) {
@@ -265,7 +281,7 @@ export async function DELETE(request: NextRequest) {
     revalidateCmsState();
     return NextResponse.json({
       success: true,
-      items: await prisma.post.findMany({ orderBy: { createdAt: "desc" } }),
+      items: await prisma.post.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "desc" } }),
     });
   } catch (error) {
     return NextResponse.json({

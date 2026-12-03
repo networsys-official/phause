@@ -186,11 +186,22 @@ export default function BlogCmsPage() {
   const [showLibrary, setShowLibrary] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const sortedItems = useMemo(() => [...items].sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""))), [items]);
 
+  useEffect(() => {
+    if (!message && !error) return;
+    const timer = window.setTimeout(() => {
+      setMessage(null);
+      setError(null);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [message, error]);
+
   async function loadPosts() {
-    const response = await fetch("/api/cms/blog");
+    const response = await fetch("/api/cms/blog?scope=cms");
     const payload = await parseJsonResponse<{ items?: Array<Record<string, unknown>>; success?: boolean; message?: string }>(response);
 
     if (!response.ok || !payload || !payload.success) {
@@ -225,7 +236,7 @@ export default function BlogCmsPage() {
 
     void (async () => {
       try {
-        const response = await fetch("/api/cms/blog");
+        const response = await fetch("/api/cms/blog?scope=cms");
         const payload = await parseJsonResponse<{ items?: Array<Record<string, unknown>>; success?: boolean; message?: string }>(response);
 
         if (!isMounted) {
@@ -255,6 +266,18 @@ export default function BlogCmsPage() {
   }, []);
 
   const savePost = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await savePostRequest();
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  const savePostRequest = async () => {
     const payload = {
       ...form,
       slug: form.slug || slugify(form.title),
@@ -275,13 +298,39 @@ export default function BlogCmsPage() {
         throw new Error(data?.message || "Unable to save blog post");
       }
 
-      setMessage(data.message || "✅ Blog post saved");
+      setMessage(payload.status === "DRAFT" ? "✅ Draft saved. It is not public yet. Click Edit and set Status to PUBLISHED, or press Publish, when you are ready." : data.message || "✅ Blog post saved");
       setError(null);
       setForm(emptyForm);
       await loadPosts();
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : "Unable to save blog post");
       setMessage(null);
+    }
+  };
+
+  const publishPost = async (item: Record<string, unknown>) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const response = await fetch("/api/cms/blog", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...item, status: "PUBLISHED" }),
+      });
+      const data = await parseJsonResponse<{ success?: boolean; message?: string }>(response);
+      if (!response.ok || !data || !data.success) {
+        throw new Error(data?.message || "Unable to publish post");
+      }
+      setMessage(`✅ Post published at /blog/${String(item.slug ?? "")}`);
+      setError(null);
+      await loadPosts();
+    } catch (caughtError) {
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to publish post");
+      setMessage(null);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -369,7 +418,7 @@ export default function BlogCmsPage() {
                     setForm((current) => ({
                       ...current,
                       title: nextTitle,
-                      slug: current.slug || slugify(nextTitle),
+                      slug: !current.id && (!current.slug || current.slug === slugify(current.title)) ? (nextTitle.trim() ? slugify(nextTitle) : "") : current.slug,
                     }));
                   }}
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white outline-none ring-0 placeholder:text-slate-500"
@@ -460,8 +509,8 @@ export default function BlogCmsPage() {
               />
             </label>
 
-            <button type="button" onClick={() => void savePost()} className="rounded-lg bg-cyan-500 px-4 py-2.5 font-medium text-slate-950 hover:bg-cyan-400">
-              {form.id ? "Save changes" : "Create post"}
+            <button type="button" onClick={() => void savePost()} disabled={saving} className="rounded-lg bg-cyan-500 px-4 py-2.5 font-medium text-slate-950 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-60">
+              {saving ? "Saving..." : form.id ? "Save changes" : "Create post"}
             </button>
           </div>
         </div>
@@ -483,7 +532,7 @@ export default function BlogCmsPage() {
                       <p className="font-medium text-white">{String(item.title ?? "Untitled")}</p>
                       <p className="text-xs text-slate-400">/{String(item.slug ?? "untitled")}</p>
                     </div>
-                    <span className="rounded-full border border-slate-600 px-2 py-1 text-[10px] uppercase tracking-wide text-slate-300">{String(item.status ?? "DRAFT")}</span>
+                    <span className={`rounded-full border px-2 py-1 text-[10px] uppercase tracking-wide ${String(item.status) === "PUBLISHED" ? "border-emerald-600 text-emerald-300" : "border-amber-600 text-amber-300"}`}>{String(item.status ?? "DRAFT")}</span>
                   </div>
                   <div className="mt-3 flex gap-2">
                     <button type="button" className="rounded-md border border-slate-600 px-2 py-1 text-xs text-slate-200 hover:bg-slate-800" onClick={() => setForm({
@@ -500,7 +549,17 @@ export default function BlogCmsPage() {
                     })}>
                       Edit
                     </button>
-                    <button type="button" className="rounded-md border border-red-700 px-2 py-1 text-xs text-red-200 hover:bg-red-950/40" onClick={() => void handleDelete(String(item.id ?? ""))}>
+                    {String(item.status) !== "PUBLISHED" && (
+                      <button type="button" disabled={saving} className="rounded-md border border-emerald-600 px-2 py-1 text-xs text-emerald-200 hover:bg-emerald-950/40 disabled:opacity-60" onClick={() => void publishPost(item)}>
+                        Publish
+                      </button>
+                    )}
+                    <button type="button" className="rounded-md border border-red-700 px-2 py-1 text-xs text-red-200 hover:bg-red-950/40" onClick={() => {
+                      const name = String(item.title ?? "this post");
+                      if (window.confirm(`Are you sure you want to delete "${name}"?\n\nThis cannot be undone.`)) {
+                        void handleDelete(String(item.id ?? ""));
+                      }
+                    }}>
                       Delete
                     </button>
                   </div>
