@@ -1,5 +1,6 @@
 "use client";
 
+import { FriendlyField, FriendlyItemFields } from "@/components/cms/friendly-fields";
 import { FormsManager } from "@/components/cms/forms-manager";
 
 import Image from "next/image";
@@ -344,7 +345,7 @@ export function PageSectionEditor({ page, blocks, media }: { page: { id: string;
       {sections.map((section, index) => {
         const props = section.props;
         const items = normalizeEditableSectionItems(String(section.type), props.items);
-        const unknownEntries = Object.entries(props).filter(([key]) => !knownSectionFields.has(key));
+        const unknownEntries = Object.entries(props).filter(([key]) => !knownSectionFields.has(key) && key !== "id" && !key.startsWith("_"));
         return (
           <div key={section.id} className="rounded-3xl border border-white/10 bg-slate-900/80 p-6">
             <div className="mb-5 flex items-center justify-between"><div><div className="text-xs uppercase tracking-[0.22em] text-cyan-300">{section.type}</div><h3 className="mt-1 text-lg font-bold text-white">Section {index + 1}</h3></div>
@@ -363,19 +364,15 @@ export function PageSectionEditor({ page, blocks, media }: { page: { id: string;
               <label className="text-sm text-slate-300">Secondary button link<input aria-label="Secondary button link" value={String(props.secondaryButtonLink ?? props.ctaSecondaryHref ?? "")} onChange={(event) => updateSection(section.id, { secondaryButtonLink: event.target.value, ctaSecondaryHref: event.target.value })} className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" /></label>
               <label className="text-sm text-slate-300">Position<input type="number" value={Number(props.position ?? index)} onChange={(event) => updateSection(section.id, { position: Number(event.target.value) })} className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" /></label>
 
-              {unknownEntries.map(([key, value]) => (
-                <label key={key} className="text-sm text-slate-300 md:col-span-2">{key}{typeof value === "boolean" ? <input aria-label={key} type="checkbox" checked={value} onChange={(event) => updateSection(section.id, { [key]: event.target.checked })} className="ml-2" /> : typeof value === "object" ? <textarea aria-label={key} rows={3} value={JSON.stringify(value, null, 2)} onChange={(event) => { try { updateSection(section.id, { [key]: JSON.parse(event.target.value) }); } catch {} }} className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 font-mono text-xs text-white" /> : <input aria-label={key} value={String(value ?? "")} onChange={(event) => updateSection(section.id, { [key]: value === null ? event.target.value : typeof value === "number" ? Number(event.target.value) : event.target.value })} className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" />}</label>
-              ))}
+              {unknownEntries.map(([key, value]) => (<FriendlyField key={key} name={key} value={value} wide onChange={(next) => updateSection(section.id, { [key]: next })} />))}
 
               {(Array.isArray(props.items) || items.length > 0) ? (
                 <div className="md:col-span-2 rounded-2xl border border-cyan-500/20 p-4">
-                  <div className="mb-3 flex items-center justify-between"><b className="text-white">List items</b><button type="button" onClick={() => addItem(section.id)} className="rounded border border-cyan-400/40 px-3 py-1 text-cyan-200">Add item</button></div>
+                  <div className="mb-3 flex items-center justify-between"><b className="text-white">Items on this section</b><button type="button" onClick={() => addItem(section.id)} className="rounded border border-cyan-400/40 px-3 py-1 text-cyan-200">Add item</button></div>
                   <div className="space-y-3">{items.map((item, itemIndex) => (
                     <div key={String(item.id ?? itemIndex)} className="rounded-xl border border-white/10 p-3">
                       <div className="mb-2 flex justify-end gap-2"><button type="button" onClick={() => moveItem(section.id, itemIndex, -1)} className="rounded border border-white/10 px-2 text-white">↑</button><button type="button" onClick={() => moveItem(section.id, itemIndex, 1)} className="rounded border border-white/10 px-2 text-white">↓</button><button type="button" onClick={() => removeItem(section.id, itemIndex)} className="rounded border border-red-500/40 px-2 text-red-200">Remove</button></div>
-                      <div className="grid gap-3 md:grid-cols-2">{Object.entries(item).map(([key, value]) => (
-                        <label key={key} className="text-xs text-slate-300 md:col-span-1">{key}{typeof value === "object" ? <textarea aria-label={`Item ${itemIndex + 1} ${key}`} rows={3} value={JSON.stringify(value, null, 2)} onChange={(event) => { try { updateItem(section.id, itemIndex, { [key]: JSON.parse(event.target.value) }); } catch {} }} className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 px-2 py-2 font-mono text-xs text-white" /> : <input aria-label={`Item ${itemIndex + 1} ${key}`} value={String(value ?? "")} onChange={(event) => updateItem(section.id, itemIndex, { [key]: typeof value === "number" ? Number(event.target.value) : event.target.value })} className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 px-2 py-2 text-white" />}</label>
-                      ))}</div>
+                      <FriendlyItemFields item={item} onChange={(patch) => updateItem(section.id, itemIndex, patch)} />
                     </div>
                   ))}</div>
                 </div>
