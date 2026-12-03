@@ -39,4 +39,7 @@ COPY tsconfig.json ./tsconfig.json
 COPY src/features/cms/seed-defaults.ts ./src/features/cms/seed-defaults.ts
 COPY src/features/cms/content-patches.ts ./src/features/cms/content-patches.ts
 COPY src/infrastructure/database/prisma.ts ./src/infrastructure/database/prisma.ts
+COPY src/features/docs/docs-types.ts ./src/features/docs/docs-types.ts
+COPY src/features/docs/docs-content.ts ./src/features/docs/docs-content.ts
+COPY src/features/docs/docs-seed.ts ./src/features/docs/docs-seed.ts
 CMD ["sh", "-c", "npx prisma migrate deploy && npm run prisma:seed && npx tsx src/features/cms/content-patches.ts"]
