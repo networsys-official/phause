@@ -20,9 +20,10 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 
 import { CmsSearch } from "@/components/cms/cms-search";
+import { SearchFocus } from "@/components/cms/search-focus";
 import { cn } from "@/lib/utils";
 import { buildSidebarStatusCounts, getSidebarStatusCount, getStudioActionLink, getStudioPageActions, STUDIO_NAV_ITEMS, validateStudioNavigation } from "@/lib/studio-navigation";
 
@@ -310,7 +311,12 @@ export function CmsShell({
             </div>
           </header>
 
-          <main className="mt-6">{children}</main>
+          <main className="mt-6">
+            <Suspense fallback={null}>
+              <SearchFocus />
+            </Suspense>
+            {children}
+          </main>
         </div>
       </div>
     </div>

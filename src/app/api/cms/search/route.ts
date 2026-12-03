@@ -7,6 +7,9 @@ export type SearchHit = { group: string; title: string; path: string; href: stri
 
 const LIMIT = 5;
 
+const focusLink = (base: string, ...terms: string[]) =>
+  `${base}?${terms.filter(Boolean).map((t) => `focus=${encodeURIComponent(t)}`).join("&")}`;
+
 export async function GET(request: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
@@ -29,12 +32,12 @@ export async function GET(request: NextRequest) {
     ]);
 
     const hits: SearchHit[] = [
-      ...pages.map((p) => ({ group: "Pages", title: p.title, path: p.slug === "home" ? "/" : `/${p.slug}`, href: "/studio/pages" })),
-      ...posts.map((p) => ({ group: "Blog", title: p.title, path: `/blog/${p.slug}`, href: "/studio/blog" })),
-      ...docs.map((d) => ({ group: "Knowledge Base", title: d.title, path: `/knowledge-base/${d.slug}`, href: "/studio/docs" })),
-      ...faqs.map((f) => ({ group: "FAQs", title: f.question, path: f.slug, href: "/studio/faqs" })),
-      ...media.map((m) => ({ group: "Media", title: m.title, path: m.filename, href: "/studio/media" })),
-      ...forms.map((f) => ({ group: "Forms", title: f.name, path: f.slug, href: "/studio/forms" })),
+      ...pages.map((p) => ({ group: "Pages", title: p.title, path: p.slug === "home" ? "/" : `/${p.slug}`, href: focusLink("/studio/pages", p.title) })),
+      ...posts.map((p) => ({ group: "Blog", title: p.title, path: `/blog/${p.slug}`, href: focusLink("/studio/blog", p.title) })),
+      ...docs.map((d) => ({ group: "Knowledge Base", title: d.title, path: `/knowledge-base/${d.slug}`, href: focusLink("/studio/docs", d.title) })),
+      ...faqs.map((f) => ({ group: "FAQs", title: f.question, path: f.slug, href: focusLink("/studio/faqs", f.question) })),
+      ...media.map((m) => ({ group: "Media", title: m.title, path: m.filename, href: focusLink("/studio/media", m.title, m.filename) })),
+      ...forms.map((f) => ({ group: "Forms", title: f.name, path: f.slug, href: focusLink("/studio/forms", f.name) })),
     ];
     return NextResponse.json({ success: true, hits });
   } catch {
