@@ -15,7 +15,7 @@ describe("studio navigation integrity", () => {
     expect(hrefs).toContain("/studio/navigation");
     expect(hrefs).toContain("/studio/footer");
     expect(hrefs).toContain("/studio/seo");
-    expect(hrefs).toContain("/studio/forms");
+    expect(hrefs).not.toContain("/studio/forms");
     expect(hrefs).toContain("/studio/settings");
   });
 

@@ -1,1 +1,5 @@
-export { default } from "@/app/cms/forms/page";
+import { redirect } from "next/navigation";
+
+export default function FormsRemovedPage() {
+  redirect("/studio");
+}
