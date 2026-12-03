@@ -14,6 +14,8 @@ const statsConfig = [
   { key: "media", label: "Media", icon: ImageIcon, accent: "from-pink-400/20 to-pink-500/5" },
 ] as const;
 
+type Split = { published: number; draft: number; scheduled: number; archived: number };
+
 const menu = [
   { href: "/cms/pages", label: "Pages" },
   { href: "/cms/blog", label: "Blog" },
@@ -42,6 +44,7 @@ function getCount(response: Record<string, unknown>, key: string) {
 export default function CmsOverviewPage() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  const [splits, setSplits] = useState<Record<string, Split>>({});
 
   useEffect(() => {
     async function fetchCounts() {
@@ -73,6 +76,19 @@ export default function CmsOverviewPage() {
     void fetchCounts();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/cms/stats")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { stats?: Record<string, Split> } | null) => {
+        if (active && data?.stats) setSplits(data.stats);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <CmsShell title="Dashboard" description="Operational content overview and admin shortcuts.">
       <div className="space-y-6">
@@ -90,6 +106,14 @@ export default function CmsOverviewPage() {
                   <div>
                     <div className="text-3xl font-semibold text-white">{loading ? "—" : counts[key] ?? 0}</div>
                     <div className="mt-1 text-sm text-slate-400">{label}</div>
+                    {splits[key] ? (
+                      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                        <span className="text-emerald-300">{splits[key].published} published</span>
+                        <span className="text-amber-300">{splits[key].draft} draft</span>
+                        {splits[key].scheduled > 0 ? <span className="text-sky-300">{splits[key].scheduled} scheduled</span> : null}
+                        {splits[key].archived > 0 ? <span className="text-slate-400">{splits[key].archived} archived</span> : null}
+                      </div>
+                    ) : null}
                   </div>
                   <div className="text-xs text-cyan-300">+12% this month</div>
                 </div>
