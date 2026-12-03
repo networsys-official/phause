@@ -1,3 +1,4 @@
+import { checkDataUrl } from "@/lib/upload-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { requireCmsWriteAccess } from "@/features/cms/cms-write-access";
 import { revalidateCmsState } from "@/features/cms/cms-revalidation";
@@ -98,6 +99,9 @@ async function resolveMediaId(mediaRef: { id?: string; url?: string; altText?: s
     if (!ALLOWED_IMAGE_MIME_TYPES.has(inferredMime) && !ALLOWED_IMAGE_MIME_TYPES.has(inferredMime.toLowerCase())) {
       throw new Error(`❌ Invalid image format for ${fieldName}`);
     }
+
+    const dataError = checkDataUrl(fieldName, inferredMime, mediaRef.url);
+    if (dataError) throw new Error(`❌ ${dataError}`);
 
     const created = await prisma.media.create({
       data: {

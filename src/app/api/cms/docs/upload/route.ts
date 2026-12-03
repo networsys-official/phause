@@ -8,6 +8,7 @@ import { normalizeSlug } from "@/features/cms/cms-service";
 import { hasCmsRequestAccess } from "@/lib/cms-access";
 import { logger } from "@/shared/lib/logger";
 import { checkRateLimit } from "@/shared/lib/rate-limit";
+import { checkUploadSize } from "@/lib/upload-guard";
 
 const MAX_VIDEO = 25 * 1024 * 1024;
 const MAX_IMAGE = 5 * 1024 * 1024;
@@ -72,7 +73,9 @@ export async function POST(request: NextRequest) {
     const form = await request.formData();
     const file = form.get("file");
     const kind = form.get("kind") === "video" ? "video" : "image";
-    if (!(file instanceof File) || file.size === 0) return fail("Please choose a file to upload.", 400);
+    if (!(file instanceof File)) return fail("Please choose a file to upload.", 400);
+    const emptyError = checkUploadSize(file);
+    if (emptyError) return fail(emptyError, 400);
 
     const limit = kind === "video" ? MAX_VIDEO : MAX_IMAGE;
     if (file.size > limit) {

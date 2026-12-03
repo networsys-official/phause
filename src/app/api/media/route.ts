@@ -8,6 +8,7 @@ import { normalizeSlug } from "@/features/cms/cms-service";
 import { hasCmsRequestAccess } from "@/lib/cms-access";
 import { logger } from "@/shared/lib/logger";
 import { checkRateLimit } from "@/shared/lib/rate-limit";
+import { checkDataUrl } from "@/lib/upload-guard";
 
 // SVG and PDF are left out on purpose: SVG can carry scripts.
 const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -115,6 +116,10 @@ export async function POST(request: NextRequest) {
       ? Math.floor(((url.length - url.indexOf(",") - 1) * 3) / 4)
       : Number(payload.size ?? 0);
     if (size > MAX_BYTES) return fail("This file is larger than 5 MB. Please choose a smaller image.", 413);
+
+    // Refuse empty or fake image data before anything is saved.
+    const contentError = isDataUrl ? checkDataUrl(String(payload.filename ?? title), mimeType, url) : null;
+    if (contentError) return fail(contentError, 400);
 
     // Same file uploaded twice: reuse the existing record instead of failing.
     const checksum = createHash("sha256").update(url).digest("hex");

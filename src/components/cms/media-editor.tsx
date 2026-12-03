@@ -165,6 +165,10 @@ export function MediaEditor({ media }: { media: MediaRecord[] }) {
     const problems: string[] = [];
 
     for (const file of files) {
+      if (file.size === 0) {
+        problems.push(`${file.name}: empty (0 KB), skipped.`);
+        continue;
+      }
       if (!MEDIA_TYPES.includes(file.type)) {
         problems.push(`${file.name}: only PNG, JPG, WebP or GIF images are supported.`);
         continue;
