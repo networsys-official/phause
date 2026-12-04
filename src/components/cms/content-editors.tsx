@@ -398,19 +398,106 @@ export function PageSectionEditor({ page, blocks, media }: { page: { id: string;
 }
 
 export function NavigationEditor({ navigation }: { navigation: { key: string; label: string; items: NavigationItem[] } }) {
-  const [items, setItems] = useState(navigation.items);
+  const [items, setItems] = useState(() => [...navigation.items].sort((x, y) => x.position - y.position));
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  // Text typed in order boxes that has not been applied (re-sorted) yet, keyed by row.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+
+  const rowKey = (item: { id?: string; href: string }) => item.id ?? item.href;
+  const snapshotOf = (list: Array<{ label: string; href: string }>) => JSON.stringify(list.map((entry) => [entry.label, entry.href]));
+  const [savedSnapshot, setSavedSnapshot] = useState(() => snapshotOf([...navigation.items].sort((x, y) => x.position - y.position)));
+
+  const draftChanged = items.some((item) => {
+    const draft = drafts[rowKey(item)];
+    return draft !== undefined && draft !== "" && Number(draft) !== item.position;
+  });
+  const dirty = removedIds.length > 0 || draftChanged || snapshotOf(items) !== savedSnapshot;
+
+  const applyPosition = (index: number, position: number) =>
+    setItems((current) =>
+      current
+        .map((entry, i) => ({ entry: i === index ? { ...entry, position } : entry, i, moved: i === index ? 0 : 1 }))
+        .sort((x, y) => x.entry.position - y.entry.position || x.moved - y.moved || x.i - y.i)
+        .map((row, order) => ({ ...row.entry, position: order })),
+    );
+
+  const commitDraft = (index: number) => {
+    const item = items[index];
+    const key = rowKey(item);
+    const draft = drafts[key];
+    setDrafts((current) => { const copy = { ...current }; delete copy[key]; return copy; });
+    if (draft === undefined || draft === "" || Number(draft) === item.position) return;
+    applyPosition(index, Number(draft));
+  };
+
   const save = async () => {
+    if (!dirty || saving) return;
+    const ordered = items.map((entry, index) => ({ ...entry, position: index }));
+    setSaving(true);
     try {
-      await requestJson("/api/navigation", "PUT", { key: navigation.key, label: navigation.label, items, removedIds });
+      await requestJson("/api/navigation", "PUT", { key: navigation.key, label: navigation.label, items: ordered, removedIds });
+      setItems(ordered);
+      setDrafts({});
       setRemovedIds([]);
+      setSavedSnapshot(snapshotOf(ordered));
       setMessage("Navigation saved.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Navigation save failed.");
+    } finally {
+      setSaving(false);
     }
   };
-  return <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-6"><h2 className="text-xl font-bold text-white">Navigation</h2><div className="mt-4 space-y-3">{items.map((item, index) => <div key={item.id ?? `${item.href}-${index}`} className="grid gap-3 rounded-xl border border-white/10 bg-slate-950 p-3 md:grid-cols-[1fr_1fr_100px_auto]"><div className="space-y-1"><input value={item.label} onChange={(event) => setItems((current) => current.map((entry, entryIndex) => entryIndex === index ? { ...entry, label: event.target.value } : entry))} className="w-full rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-white" aria-label="Navigation label" />{item.pageId ? <span className="inline-flex rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-1 text-xs text-cyan-200">Linked to page: {item.pageTitle ?? item.label}</span> : null}</div><input value={item.href} readOnly={Boolean(item.pageId)} onChange={(event) => setItems((current) => current.map((entry, entryIndex) => entryIndex === index ? { ...entry, href: event.target.value } : entry))} className="rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-white" aria-label="Navigation URL" /><input type="number" value={item.position} onChange={(event) => setItems((current) => current.map((entry, entryIndex) => entryIndex === index ? { ...entry, position: Number(event.target.value) } : entry))} className="rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-white" aria-label="Navigation order" /><button type="button" onClick={() => { const id = item.id; if (!window.confirm(`Remove "${item.label}" from the menu?`)) return; if (id) setRemovedIds((current) => [...current, id]); setItems((current) => current.filter((_, entryIndex) => entryIndex !== index)); setMessage("Removed. Click Save navigation to apply."); }} className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">Remove</button></div>)}</div><button type="button" onClick={save} className="mt-5 rounded-xl bg-cyan-500 px-4 py-3 text-slate-950">Save navigation</button>{message ? <div className="mt-3 text-sm text-cyan-200">{message}</div> : null}</div>;
+
+  const inputCls = "rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-white";
+  return (
+    <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-6">
+      <h2 className="text-xl font-bold text-white">Navigation</h2>
+      <p className="mt-1 text-xs text-slate-400">Type a new order number, then click away or press Enter. The list re-sorts, and saving renumbers it 0, 1, 2…</p>
+      <div className="mt-4 space-y-3">
+        {items.map((item, index) => {
+          const key = rowKey(item);
+          return (
+            <div key={key} className="grid gap-3 rounded-xl border border-white/10 bg-slate-950 p-3 md:grid-cols-[1fr_1fr_100px_auto]">
+              <div className="space-y-1">
+                <input value={item.label} onChange={(event) => { setMessage(""); setItems((current) => current.map((entry, i) => (i === index ? { ...entry, label: event.target.value } : entry))); }} className={`w-full ${inputCls}`} aria-label="Navigation label" />
+                {item.pageId ? <span className="inline-flex rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-1 text-xs text-cyan-200">Linked to page: {item.pageTitle ?? item.label}</span> : null}
+              </div>
+              <input value={item.href} readOnly={Boolean(item.pageId)} onChange={(event) => { setMessage(""); setItems((current) => current.map((entry, i) => (i === index ? { ...entry, href: event.target.value } : entry))); }} className={inputCls} aria-label="Navigation URL" />
+              <input
+                inputMode="numeric"
+                value={drafts[key] ?? String(item.position)}
+                onChange={(event) => {
+                  const cleaned = event.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 3);
+                  setMessage("");
+                  setDrafts((current) => ({ ...current, [key]: cleaned }));
+                }}
+                onBlur={() => commitDraft(index)}
+                onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+                className={inputCls}
+                aria-label="Navigation order"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!window.confirm(`Remove "${item.label}" from the menu?`)) return;
+                  if (item.id) setRemovedIds((current) => [...current, item.id as string]);
+                  setItems((current) => current.filter((_, i) => i !== index));
+                  setMessage("Removed. Click Save navigation to apply.");
+                }}
+                className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"
+              >
+                Remove
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <button type="button" onClick={save} disabled={!dirty || saving} className="mt-5 rounded-xl bg-cyan-500 px-4 py-3 text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">{saving ? "Saving…" : "Save navigation"}</button>
+      {message ? <div className="mt-3 text-sm text-cyan-200">{message}</div> : null}
+    </div>
+  );
 }
 
 export function FooterEditor({ footer }: { footer: FooterRecord }) {
