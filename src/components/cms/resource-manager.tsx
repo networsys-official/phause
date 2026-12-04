@@ -459,7 +459,7 @@ export function SimpleCmsResourceManager({
                         className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white outline-none transition focus:border-cyan-500/60"
                       >
                         <option value="">Choose from media library</option>
-                        {mediaOptions.map((option) => (
+                        {mediaOptions.filter((option, index, all) => all.findIndex((other) => other.value === option.value) === index).map((option) => (
                           <option key={option.value} value={option.value}>{option.label}</option>
                         ))}
                       </select>

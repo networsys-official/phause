@@ -176,10 +176,7 @@ export function PagesManager({ initialRows, canManage }: { initialRows: PageRow[
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-semibold text-white">{row.title}</span>
-                  <Badge tone={row.status === "PUBLISHED" ? "green" : "amber"} text={row.status.toLowerCase()} />
-                  {row.inHeader ? <Badge tone="cyan" text="Top menu" /> : null}
-                  {row.inFooter ? <Badge tone="cyan" text="Footer" /> : null}
-                  {row.isSystem ? <Badge tone="slate" text="System" /> : null}
+                  <Badge tone={row.status === "PUBLISHED" ? "slate" : "amber"} text={row.status.toLowerCase()} />
                 </div>
                 <div className="mt-0.5 text-xs text-slate-500"><span className="text-cyan-300">/{row.slug}</span> · updated {row.updatedAt.slice(0, 10)}</div>
               </div>
