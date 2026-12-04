@@ -1,4 +1,8 @@
 import { createHash } from "node:crypto";
+import { readdir, stat } from "node:fs/promises";
+import path from "node:path";
+
+import { auth } from "@/auth";
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/infrastructure/database/prisma";
@@ -9,6 +13,7 @@ import { hasCmsRequestAccess } from "@/lib/cms-access";
 import { logger } from "@/shared/lib/logger";
 import { checkRateLimit } from "@/shared/lib/rate-limit";
 import { checkUploadSize } from "@/lib/upload-guard";
+import { saveMediaFile } from "@/lib/media-storage";
 
 const MAX_VIDEO = 25 * 1024 * 1024;
 const MAX_IMAGE = 5 * 1024 * 1024;
@@ -39,20 +44,75 @@ async function uniqueSlug(base: string) {
   return candidate;
 }
 
-export async function GET(request: NextRequest) {
-  if (!hasCmsRequestAccess(request.headers)) return fail("You do not have permission to view files.", 401);
-  const kind = request.nextUrl.searchParams.get("kind") === "video" ? "video" : "image";
+const STATIC_TYPES: Record<string, string> = {
+  ".mp4": "video/mp4", ".webm": "video/webm",
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif",
+};
+
+/** Files that ship with the site in public/docs/videos or public/docs/images. */
+async function listStaticFiles(kind: "video" | "image") {
+  const folder = kind === "video" ? "videos" : "images";
   try {
-    const rows = await prisma.media.findMany({
-      where: { deletedAt: null, mimeType: { startsWith: `${kind}/` } },
-      orderBy: { createdAt: "desc" },
-      take: 60,
-      select: { id: true, title: true, filename: true, mimeType: true, size: true, createdAt: true },
-    });
-    return NextResponse.json({
-      success: true,
-      items: rows.map((r) => ({ ...r, src: `/api/media/file/${r.id}` })),
-    });
+    const dir = path.join(process.cwd(), "public", "docs", folder);
+    const names = (await readdir(dir)).filter((name) => STATIC_TYPES[path.extname(name).toLowerCase()]?.startsWith(`${kind}/`)).sort();
+    return await Promise.all(
+      names.map(async (name) => {
+        const info = await stat(path.join(dir, name));
+        const words = name.replace(/\.[^.]+$/, "").replace(/^\d+-/, "").replace(/[-_]+/g, " ");
+        return {
+          id: `static:${name}`,
+          title: words.charAt(0).toUpperCase() + words.slice(1),
+          filename: name,
+          mimeType: STATIC_TYPES[path.extname(name).toLowerCase()],
+          size: info.size,
+          src: `/docs/${folder}/${encodeURIComponent(name)}`,
+        };
+      }),
+    );
+  } catch {
+    return [];
+  }
+}
+
+const PAGE_SIZE = 24;
+
+export async function GET(request: NextRequest) {
+  const session = await auth();
+  if (!session?.user) return fail("You do not have permission to view files.", 401);
+  if (!["ADMIN", "SUPER_ADMIN", "EDITOR", "AUTHOR"].includes(String(session.user.role ?? ""))) {
+    return fail("You do not have permission to view files.", 403);
+  }
+  const params = request.nextUrl.searchParams;
+  const kind = params.get("kind") === "video" ? "video" : "image";
+  const q = (params.get("q") ?? "").trim().slice(0, 100);
+  const offset = Math.max(0, Math.floor(Number(params.get("offset")) || 0));
+
+  try {
+    const where = {
+      deletedAt: null,
+      mimeType: { startsWith: `${kind}/` },
+      ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" as const } }, { filename: { contains: q, mode: "insensitive" as const } }] } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      prisma.media.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: offset,
+        take: PAGE_SIZE + 1,
+        select: { id: true, title: true, filename: true, mimeType: true, size: true, createdAt: true },
+      }),
+      prisma.media.count({ where }),
+    ]);
+    const hasMore = rows.length > PAGE_SIZE;
+    const uploaded = rows.slice(0, PAGE_SIZE).map((r) => ({ ...r, src: `/api/media/file/${r.id}` }));
+
+    // Shipped files appear once, at the top of the first page.
+    let shipped: Awaited<ReturnType<typeof listStaticFiles>> = [];
+    if (offset === 0) {
+      const needle = q.toLowerCase();
+      shipped = (await listStaticFiles(kind)).filter((item) => !needle || `${item.title} ${item.filename}`.toLowerCase().includes(needle));
+    }
+    return NextResponse.json({ success: true, items: [...shipped, ...uploaded], hasMore, total: total + shipped.length });
   } catch (error) {
     logger.error("Docs media list failed", { error: error instanceof Error ? error.message : "Unknown error" });
     return fail("We couldn't load your files. Please try again.", 500);
@@ -91,8 +151,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const url = `data:${mimeType};base64,${bytes.toString("base64")}`;
-    const checksum = createHash("sha256").update(url).digest("hex");
+    // Videos go to disk. Images stay in the database because the Media screen reads their url directly.
+    const onDisk = kind === "video";
+    const url = onDisk ? "" : `data:${mimeType};base64,${bytes.toString("base64")}`;
+    const checksum = createHash("sha256").update(onDisk ? bytes : url).digest("hex");
 
     const existing = await prisma.media.findUnique({ where: { checksum } });
     if (existing) {
@@ -109,7 +171,7 @@ export async function POST(request: NextRequest) {
         title,
         filename: file.name.slice(0, 200),
         mimeType,
-        url,
+        url: onDisk ? await saveMediaFile(bytes, mimeType) : url,
         altText: title,
         caption: title,
         size: file.size,

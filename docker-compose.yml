@@ -34,6 +34,8 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-phause}:${POSTGRES_PASSWORD:-phause}@db:5432/${POSTGRES_DB:-phause}?schema=public
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
+    volumes:
+      - uploads_data:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -54,3 +56,4 @@ services:
 
 volumes:
   postgres_data:
+  uploads_data:
