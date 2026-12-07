@@ -487,9 +487,7 @@ export default function ServicesPage() {
                                     )}
                                     <div className="absolute inset-0 bg-gradient-to-t from-[#101F2E] via-[#101F2E]/15 to-transparent" />
 
-                                    <span className="absolute left-5 top-5 rounded-full border border-white/20 bg-black/30 px-4 py-2 text-xs font-bold tracking-widest text-white backdrop-blur-md">
-                                        {service.number}
-                                    </span>
+            
                                 </div>
 
                                 <div className="relative p-6 sm:p-7">
