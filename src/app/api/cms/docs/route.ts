@@ -23,6 +23,12 @@ async function assertValidArticle(input: ReturnType<typeof parseArticleInput>) {
   }
 }
 
+function assertLengths(body: Record<string, unknown>) {
+  for (const [key, label, limit] of [["title", "Title", 120], ["summary", "Summary", 600], ["intro", "Introduction", 3000]] as const) {
+    if (String(body[key] ?? "").length > limit) throw new Error(`${label} is too long. Maximum ${limit} characters.`);
+  }
+}
+
 function fail(error: unknown, fallback: string) {
   return NextResponse.json({ success: false, message: error instanceof Error ? error.message : fallback }, { status: 400 });
 }
@@ -46,7 +52,9 @@ export async function POST(request: NextRequest) {
   if (accessError) return accessError;
 
   try {
-    const input = parseArticleInput(await request.json());
+    const body = await request.json();
+    assertLengths(body);
+    const input = parseArticleInput(body);
     await assertValidArticle(input);
     const clash = await prisma.docArticle.findUnique({ where: { slug: input.slug }, select: { id: true } });
     if (clash) throw new Error("An article with this slug already exists (it may have been deleted earlier). Change the slug.");
@@ -82,7 +90,9 @@ export async function PUT(request: NextRequest) {
   if (accessError) return accessError;
 
   try {
-    const input = parseArticleInput(await request.json());
+    const body = await request.json();
+    assertLengths(body);
+    const input = parseArticleInput(body);
     await assertValidArticle(input);
     if (!input.id) throw new Error("Article id is required.");
 

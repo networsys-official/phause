@@ -249,6 +249,12 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
 
   const save = async (status?: "DRAFT" | "PUBLISHED") => {
     if (!draft || busy) return;
+    const tooLong = ([["Title", draft.title, 120], ["Summary", draft.summary, 600], ["Introduction", draft.intro, 3000]] as const)
+      .find(([, text, limit]) => text.length > limit);
+    if (tooLong) {
+      flash(`${tooLong[0]} is too long. Maximum ${tooLong[2]} characters.`, "error");
+      return;
+    }
     if (titleTaken) {
       flash("This title already exists. Use a different title.", "error");
       return;
@@ -409,13 +415,13 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
             <div className="space-y-6 p-5">
               {tab === "overview" ? (
                 <div className="grid gap-5 md:grid-cols-2">
-                  <Field label="Title" hint={`${draft.title.length}/120`} className="md:col-span-2"><input className={inputCls} maxLength={120} aria-invalid={titleTaken} value={draft.title} onChange={(e) => patch({ title: e.target.value })} />{titleTaken ? <p className="mt-1.5 text-xs text-red-300">This title already exists.</p> : null}</Field>
+                  <Field label="Title" hint={`${draft.title.length}/120`} className="md:col-span-2"><input className={inputCls} aria-invalid={titleTaken} value={draft.title} onChange={(e) => patch({ title: e.target.value })} />{titleTaken ? <p className="mt-1.5 text-xs text-red-300">This title already exists.</p> : null}{draft.title.length > 120 ? <p role="alert" className="mt-1.5 text-xs text-red-300">Title is too long. Maximum 120 characters.</p> : null}</Field>
                   <Field label="URL slug" hint="auto-generated from the title if empty"><input className={`${inputCls} font-mono`} value={draft.slug} onChange={(e) => patch({ slug: e.target.value })} /></Field>
                   <Field label="Category" hint="sidebar group">
                     <CategorySelect value={draft.category} categories={categories} onChange={(category) => patch({ category })} className={inputCls} />
                   </Field>
-                  <Field label="Summary" hint={`${draft.summary.length}/600 · shown on the card`} className="md:col-span-2"><textarea rows={2} maxLength={600} className={inputCls} value={draft.summary} onChange={(e) => patch({ summary: e.target.value })} /></Field>
-                  <Field label="Introduction" hint={`${draft.intro.length}/3000`} className="md:col-span-2"><textarea rows={4} maxLength={3000} className={inputCls} value={draft.intro} onChange={(e) => patch({ intro: e.target.value })} /></Field>
+                  <Field label="Summary" hint={`${draft.summary.length}/600 · shown on the card`} className="md:col-span-2"><textarea rows={2} className={inputCls} value={draft.summary} onChange={(e) => patch({ summary: e.target.value })} />{draft.summary.length > 600 ? <p role="alert" className="mt-1.5 text-xs text-red-300">Summary is too long. Maximum 600 characters.</p> : null}</Field>
+                  <Field label="Introduction" hint={`${draft.intro.length}/3000`} className="md:col-span-2"><textarea rows={4} className={inputCls} value={draft.intro} onChange={(e) => patch({ intro: e.target.value })} />{draft.intro.length > 3000 ? <p role="alert" className="mt-1.5 text-xs text-red-300">Introduction is too long. Maximum 3000 characters.</p> : null}</Field>
                   <Field label="Video tutorial" hint="paste a YouTube, Vimeo, Loom, Google Drive or .mp4 link" className="md:col-span-2">
                     <MediaField kind="video" value={draft.videoUrl} onChange={(v) => patch({ videoUrl: v })} placeholder="Paste a link, or upload from your device" />
                     <VideoPreview url={draft.videoUrl} />
