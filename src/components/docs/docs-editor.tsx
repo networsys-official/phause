@@ -97,6 +97,47 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function CategorySelect({ value, categories, onChange, className }: { value: string; categories: string[]; onChange: (next: string) => void; className: string }) {
+  const [custom, setCustom] = useState<{ text: string; previous: string } | null>(null);
+  const adding = custom !== null && custom.text === value;
+  const options = Array.from(new Set([...categories, value].filter(Boolean)));
+
+  if (adding) {
+    return (
+      <div className="flex gap-2">
+        <input
+          autoFocus
+          className={className}
+          value={value}
+          placeholder="New category name"
+          aria-label="New category name"
+          onChange={(e) => { setCustom({ text: e.target.value, previous: custom.previous }); onChange(e.target.value); }}
+          onBlur={() => {
+            const match = categories.find((c) => c.toLowerCase() === value.trim().toLowerCase());
+            if (match) { setCustom(null); onChange(match); }
+          }}
+        />
+        <button type="button" onClick={() => { onChange(custom.previous); setCustom(null); }} className="shrink-0 rounded-xl border border-white/10 px-3 text-sm text-slate-300 hover:text-white">Cancel</button>
+      </div>
+    );
+  }
+
+  return (
+    <select
+      className={`${className} [color-scheme:dark]`}
+      value={value}
+      aria-label="Category"
+      onChange={(e) => {
+        if (e.target.value === "__new__") { setCustom({ text: "", previous: value }); onChange(""); }
+        else onChange(e.target.value);
+      }}
+    >
+      {options.map((c) => <option key={c} value={c}>{c}</option>)}
+      <option value="__new__">+ New category…</option>
+    </select>
+  );
+}
+
 export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
   const [items, setItems] = useState(initial);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -344,8 +385,7 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
                   <Field label="Title" className="md:col-span-2"><input className={inputCls} value={draft.title} onChange={(e) => patch({ title: e.target.value })} /></Field>
                   <Field label="URL slug" hint="auto-generated from the title if empty"><input className={`${inputCls} font-mono`} value={draft.slug} onChange={(e) => patch({ slug: e.target.value })} /></Field>
                   <Field label="Category" hint="sidebar group">
-                    <input className={inputCls} list="doc-categories" value={draft.category} onChange={(e) => patch({ category: e.target.value })} />
-                    <datalist id="doc-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+                    <CategorySelect value={draft.category} categories={categories} onChange={(category) => patch({ category })} className={inputCls} />
                   </Field>
                   <Field label="Summary" hint={`${draft.summary.length}/600 · shown on the card`} className="md:col-span-2"><textarea rows={2} maxLength={600} className={inputCls} value={draft.summary} onChange={(e) => patch({ summary: e.target.value })} /></Field>
                   <Field label="Introduction" hint={`${draft.intro.length}/3000`} className="md:col-span-2"><textarea rows={4} maxLength={3000} className={inputCls} value={draft.intro} onChange={(e) => patch({ intro: e.target.value })} /></Field>
