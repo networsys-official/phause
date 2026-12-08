@@ -554,43 +554,43 @@ function CounterCard({
 }
 
 /* ══════════════════ SERVICES ══════════════════ */
-function Services({ services }: { services: Array<{ icon: typeof Radar; title: string; desc: string }> }) {
-  return (
-    <section id="services" className="relative py-28 overflow-hidden">
-      <div className="absolute left-0 top-1/2 w-[450px] h-[450px] rounded-full bg-phause-teal/10 blur-[140px]" />
-      <div className="max-w-7xl mx-auto px-6">
-        <SectionHeading
-          tag="Our Services"
-          title={<>Complete security, <span className="text-gradient">end to end</span></>}
-          subtitle="Every layer of your stack covered — from infrastructure to the last byte of data."
-        />
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-8">
-          {services.map((s, i) => (
-            <motion.div
-              key={`${s.title}-${i}`}
-              initial={{ opacity: 0, y: 40 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: (i % 3) * 0.12 }}
-              whileHover={{ y: -10 }}
-              className="group relative glass rounded-3xl p-8 overflow-hidden hover:border-phause-cyan/50 transition-colors cursor-pointer"
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-phause-cyan/0 to-phause-cyan/0 group-hover:from-phause-cyan/5 group-hover:to-transparent transition-all duration-500" />
-              <div className="w-13 h-13 p-3.5 rounded-2xl bg-phause-cyan/10 border border-phause-cyan/20 inline-flex mb-6 group-hover:bg-phause-cyan/20 transition-colors">
-                <s.icon className="w-7 h-7 text-phause-cyan" />
-              </div>
-              <h3 className="text-xl font-bold mb-3">{s.title}</h3>
-              <p className="text-slate-400 mb-5 leading-relaxed">{s.desc}</p>
-              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-phause-cyan opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300">
-                Learn more <ArrowRight className="w-4 h-4" />
-              </span>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
+// function Services({ services }: { services: Array<{ icon: typeof Radar; title: string; desc: string }> }) {
+//   return (
+//     <section id="services" className="relative py-28 overflow-hidden">
+//       <div className="absolute left-0 top-1/2 w-[450px] h-[450px] rounded-full bg-phause-teal/10 blur-[140px]" />
+//       <div className="max-w-7xl mx-auto px-6">
+//         <SectionHeading
+//           tag="Our Services"
+//           title={<>Complete security, <span className="text-gradient">end to end</span></>}
+//           subtitle="Every layer of your stack covered — from infrastructure to the last byte of data."
+//         />
+//         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-8">
+//           {services.map((s, i) => (
+//             <motion.div
+//               key={`${s.title}-${i}`}
+//               initial={{ opacity: 0, y: 40 }}
+//               whileInView={{ opacity: 1, y: 0 }}
+//               viewport={{ once: true }}
+//               transition={{ duration: 0.5, delay: (i % 3) * 0.12 }}
+//               whileHover={{ y: -10 }}
+//               className="group relative glass rounded-3xl p-8 overflow-hidden hover:border-phause-cyan/50 transition-colors cursor-pointer"
+//             >
+//               <div className="absolute inset-0 bg-gradient-to-br from-phause-cyan/0 to-phause-cyan/0 group-hover:from-phause-cyan/5 group-hover:to-transparent transition-all duration-500" />
+//               <div className="w-13 h-13 p-3.5 rounded-2xl bg-phause-cyan/10 border border-phause-cyan/20 inline-flex mb-6 group-hover:bg-phause-cyan/20 transition-colors">
+//                 <s.icon className="w-7 h-7 text-phause-cyan" />
+//               </div>
+//               <h3 className="text-xl font-bold mb-3">{s.title}</h3>
+//               <p className="text-slate-400 mb-5 leading-relaxed">{s.desc}</p>
+//               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-phause-cyan opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300">
+//                 Learn more <ArrowRight className="w-4 h-4" />
+//               </span>
+//             </motion.div>
+//           ))}
+//         </div>
+//       </div>
+//     </section>
+//   );
+// }
 
 /* ══════════════════ WHAT WE OFFER ══════════════════ */
 function WhatWeOffer({ offers }: { offers: Array<{ title: string; desc: string }> }) {
@@ -1080,7 +1080,7 @@ export default function Home() {
         subtitle={philosophySubtitle}
       />
       <WhyChooseUs reasons={whyChooseUsData} />
-      <Services services={servicesData} />
+      {/* <Services services={servicesData} /> */}
       <WhatWeOffer offers={offersData} />
       <WorkingProcess steps={stepsData} />
       <Testimonials testimonials={testimonialsData} />
