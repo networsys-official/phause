@@ -24,19 +24,13 @@ export default async function DocsPage() {
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-200">
-      <section className="border-b border-white/10 bg-[radial-gradient(ellipse_at_top,rgba(34,211,238,0.12),transparent_60%)]">
-        <div className="mx-auto max-w-4xl px-4 py-16 text-center sm:py-20">
-          <span className="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-cyan-200">Phause documentation</span>
-          <h1 className="mt-6 text-4xl font-bold tracking-tight text-white sm:text-5xl">Learn Phause, step by step</h1>
-          <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-slate-400">
-            Practical guides for building templates, launching simulation campaigns, monitoring activity and turning results into risk insights.
-          </p>
-          <div className="mt-6 text-sm text-slate-500">
-            {articles.length} guides · {totalSteps} sections
-          </div>
+      <header className="border-b border-white/10 pb-8 pt-32">
+        <div className="mx-auto max-w-none px-4 lg:px-12 text-left">
+          <h1 className="text-3xl font-semibold tracking-tight text-white">Knowledge Base</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Guides for building templates, running simulation campaigns and turning results into risk insights.</p>
         </div>
-      </section>
-      <section className="mx-auto max-w-5xl px-4 py-12">
+      </header>
+      <section className="mx-auto max-w-none px-4 lg:px-12 py-8">
         <DocsBrowser cards={cards} />
       </section>
     </main>
