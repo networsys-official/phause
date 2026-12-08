@@ -138,6 +138,28 @@ function CategorySelect({ value, categories, onChange, className }: { value: str
   );
 }
 
+const normalizeTitle = (title: string) => title.trim().replace(/\s+/g, " ").toLowerCase();
+
+function NumberInput({ value, min, onChange, className, label }: { value: number; min: number; onChange: (next: number) => void; className: string; label: string }) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      aria-label={label}
+      className={className}
+      value={text ?? String(value)}
+      onChange={(e) => {
+        if (!/^\d{0,4}$/.test(e.target.value)) return;
+        const next = e.target.value.replace(/^0+(?=\d)/, "");
+        setText(next);
+        onChange(Math.max(min, Number(next)));
+      }}
+      onBlur={() => setText(null)}
+    />
+  );
+}
+
 export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
   const [items, setItems] = useState(initial);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -152,6 +174,7 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
   const saveRef = useRef<() => void>(() => {});
 
   const dirty = draft !== null && JSON.stringify(draft) !== baseline;
+  const titleTaken = draft !== null && items.some((x) => x.id !== draft.id && normalizeTitle(x.title) === normalizeTitle(draft.title));
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
@@ -226,6 +249,10 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
 
   const save = async (status?: "DRAFT" | "PUBLISHED") => {
     if (!draft || busy) return;
+    if (titleTaken) {
+      flash("This title already exists. Use a different title.", "error");
+      return;
+    }
     setBusy(true);
     try {
       const data = await call(draft.id ? "PUT" : "POST", { ...draft, status: status ?? draft.status });
@@ -382,7 +409,7 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
             <div className="space-y-6 p-5">
               {tab === "overview" ? (
                 <div className="grid gap-5 md:grid-cols-2">
-                  <Field label="Title" className="md:col-span-2"><input className={inputCls} value={draft.title} onChange={(e) => patch({ title: e.target.value })} /></Field>
+                  <Field label="Title" hint={`${draft.title.length}/120`} className="md:col-span-2"><input className={inputCls} maxLength={120} aria-invalid={titleTaken} value={draft.title} onChange={(e) => patch({ title: e.target.value })} />{titleTaken ? <p className="mt-1.5 text-xs text-red-300">This title already exists.</p> : null}</Field>
                   <Field label="URL slug" hint="auto-generated from the title if empty"><input className={`${inputCls} font-mono`} value={draft.slug} onChange={(e) => patch({ slug: e.target.value })} /></Field>
                   <Field label="Category" hint="sidebar group">
                     <CategorySelect value={draft.category} categories={categories} onChange={(category) => patch({ category })} className={inputCls} />
@@ -393,8 +420,8 @@ export function DocsEditor({ initial }: { initial: DocArticleView[] }) {
                     <MediaField kind="video" value={draft.videoUrl} onChange={(v) => patch({ videoUrl: v })} placeholder="Paste a link, or upload from your device" />
                     <VideoPreview url={draft.videoUrl} />
                   </Field>
-                  <Field label="Order" hint="lower shows first"><input type="number" className={inputCls} value={draft.position} onChange={(e) => patch({ position: Number(e.target.value) })} /></Field>
-                  <Field label="Read time (minutes)"><input type="number" min={1} className={inputCls} value={draft.readMinutes} onChange={(e) => patch({ readMinutes: Number(e.target.value) })} /></Field>
+                  <Field label="Order" hint="lower shows first"><NumberInput label="Order" min={0} className={inputCls} value={draft.position} onChange={(position) => patch({ position })} /></Field>
+                  <Field label="Read time (minutes)"><NumberInput label="Read time in minutes" min={1} className={inputCls} value={draft.readMinutes} onChange={(readMinutes) => patch({ readMinutes })} /></Field>
                 </div>
               ) : null}
 

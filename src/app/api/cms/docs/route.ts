@@ -8,6 +8,21 @@ import { hasCmsRequestAccess } from "@/lib/cms-access";
 import { seedDocsIfEmpty, toDocView } from "@/features/docs/docs-service";
 import { parseArticleInput } from "@/features/docs/docs-types";
 
+async function assertValidArticle(input: ReturnType<typeof parseArticleInput>) {
+  const normalize = (title: string) => title.trim().replace(/\s+/g, " ").toLowerCase();
+
+  if (input.title.length > 120) throw new Error("Title can be up to 120 characters.");
+  if ((input.summary ?? "").length > 600) throw new Error("Summary can be up to 600 characters.");
+  if ((input.intro ?? "").length > 3000) throw new Error("Introduction can be up to 3000 characters.");
+  if (!Number.isInteger(input.position) || input.position < 0) throw new Error("Order must be 0 or a higher whole number.");
+  if (!Number.isInteger(input.readMinutes) || input.readMinutes < 1) throw new Error("Read time must be at least 1 minute.");
+
+  const others = await prisma.docArticle.findMany({ where: { deletedAt: null }, select: { id: true, title: true } });
+  if (others.some((x) => x.id !== input.id && normalize(x.title) === normalize(input.title))) {
+    throw new Error("This title already exists. Use a different title.");
+  }
+}
+
 function fail(error: unknown, fallback: string) {
   return NextResponse.json({ success: false, message: error instanceof Error ? error.message : fallback }, { status: 400 });
 }
@@ -32,6 +47,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const input = parseArticleInput(await request.json());
+    await assertValidArticle(input);
     const clash = await prisma.docArticle.findUnique({ where: { slug: input.slug }, select: { id: true } });
     if (clash) throw new Error("An article with this slug already exists (it may have been deleted earlier). Change the slug.");
 
@@ -67,6 +83,7 @@ export async function PUT(request: NextRequest) {
 
   try {
     const input = parseArticleInput(await request.json());
+    await assertValidArticle(input);
     if (!input.id) throw new Error("Article id is required.");
 
     const existing = await prisma.docArticle.findFirst({ where: { id: input.id, deletedAt: null } });
