@@ -95,7 +95,7 @@ export function DocArticle({ article, groups, prev, next }: { article: DocArticl
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-200">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[250px_minmax(0,1fr)_210px]">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[250px_minmax(0,1fr)_210px] mt-[5rem]">
         <aside className="hidden lg:block">
           <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2">
             <DocsSidebar groups={groups} activeSlug={article.slug} />
