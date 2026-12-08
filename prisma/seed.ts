@@ -51,17 +51,6 @@ const defaultBlogPosts = [
 		imageAlt: "Why Cybersecurity Matters for Modern Businesses",
 	},
 	{
-		slug: "building-a-smarter-it-infrastructure",
-		title: "Building a Smarter IT Infrastructure",
-		excerpt:
-			"Learn how a reliable and scalable IT foundation can help your organisation work more efficiently.",
-		body:
-			"A dependable IT infrastructure supports the everyday activities of a modern organisation.\n\nA well-planned environment brings together networks, devices, software and support processes so teams can work effectively.\n\nRegular maintenance, clear documentation and scalable systems help businesses prepare for changing operational needs.",
-		image:
-			"https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1400&q=85",
-		imageAlt: "Building a Smarter IT Infrastructure",
-	},
-	{
 		slug: "the-value-of-managed-it-services",
 		title: "The Value of Managed IT Services",
 		excerpt:
@@ -343,7 +332,7 @@ async function main() {
 	await ensureCmsDefaults();
 	await applyPhauseContentPack(prisma);
 	await applyContentPatches();
-        await ensureDocArticles(prisma);
+		await ensureDocArticles(prisma as Parameters<typeof ensureDocArticles>[0]);
         await renameDocsLabelOnce();
 }
 

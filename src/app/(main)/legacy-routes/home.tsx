@@ -71,10 +71,10 @@ export function extractCmsSectionItems(
 
 export function getDefaultHomeReasons() {
   return [
-    { icon: Zap, title: "A clearer programme workflow", desc: "Bring employee preparation, templates, campaigns, tracking, reports and training administration into one connected process." },
+    // { icon: Zap, title: "A clearer programme workflow", desc: "Bring employee preparation, templates, campaigns, tracking, reports and training administration into one connected process." },
     { icon: Cpu, title: "More controlled campaign planning", desc: "Choose eligible recipients, target a department segment or use a sample percentage and review the settings before delivery." },
     { icon: Users, title: "More useful reporting conversations", desc: "Use campaign metrics and risk indicators to explain patterns and the next awareness step to stakeholders." },
-    { icon: Code2, title: "Follow-through that supports learning", desc: "Keep training modules, enrolments and completion records connected to your wider awareness activity." },
+    // { icon: Code2, title: "Follow-through that supports learning", desc: "Keep training modules, enrolments and completion records connected to your wider awareness activity." },
   ];
 }
 
