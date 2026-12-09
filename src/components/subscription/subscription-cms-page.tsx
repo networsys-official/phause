@@ -217,7 +217,7 @@ export function SubscriptionCmsPage({ adminPlans, adminPlansLoading = false, adm
               <table aria-label="Plan comparison" className="w-full min-w-[760px] border-separate border-spacing-0 text-left">
                 <thead>
                   <tr>
-                    <th scope="col" className="sticky left-0 z-20 w-56 border-b border-white/10 bg-slate-950/95 px-5 py-5 text-xs font-semibold uppercase tracking-wider text-slate-400 backdrop-blur md:px-7">Plan features</th>
+                    <th scope="col" className="sticky text-xl left-0 z-20 w-56 border-b border-white/10 bg-slate-950/95 px-5 py-5 font-semibold uppercase tracking-wider text-slate-400 backdrop-blur md:px-7 ">Plan features</th>
                     {adminPlans.map((plan) => (
                       <th key={plan.id} scope="col" className={`min-w-40 border-b border-l border-white/10 px-5 py-5 text-center md:px-7 ${plan.popular ? "bg-phause-cyan/[0.08]" : "bg-white/[0.02]"}`}>
                         {plan.popular ? <span className="mb-2 inline-flex rounded-full bg-gradient-to-r from-phause-cyan to-phause-teal px-3 py-1 text-[10px] font-black uppercase tracking-wider text-phause-dark">Most popular</span> : null}
@@ -233,7 +233,7 @@ export function SubscriptionCmsPage({ adminPlans, adminPlansLoading = false, adm
                 <tbody>
                   {comparisonRows.map((row, rowIndex) => (
                     <tr key={row.id} className={`group transition-colors hover:bg-white/[0.04] ${rowIndex === 4 ? "border-t border-white/10" : ""}`}>
-                      <th scope="row" className="sticky left-0 z-10 border-b border-white/[0.07] bg-slate-950/95 px-5 py-4 text-sm font-semibold text-slate-200 backdrop-blur md:px-7">{row.name}</th>
+                      <th scope="row" className="sticky left-0 z-10 border-b border-white/[0.07] bg-slate-90/95 px-5 py-4 text-sm font-semibold text-slate-200 backdrop-blur md:px-7">{row.name}</th>
                       {adminPlans.map((plan, planIndex) => {
                         const value = row.values[planIndex];
                         return (
