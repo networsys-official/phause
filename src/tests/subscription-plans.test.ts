@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { SubscriptionPlanSection } from "@/components/subscription/subscription-plan-section";
@@ -84,7 +84,49 @@ describe("subscription admin plan cards", () => {
       adminPlans: [fixture as unknown as import("@/features/subscription/admin-plan-schema").AdminPlan],
     }));
 
-    await waitFor(() => expect(screen.getByText("$29.00")).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText("$29.00").length).toBeGreaterThan(0));
+  });
+
+  it("builds the comparison table from API plans and their feature values", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      success: true,
+      comparison: { title: "Compare API plans", subtitle: "Current tiers", visible: true },
+    }), { status: 200 })));
+
+    const professionalPlan = {
+      ...fixture,
+      id: "professional-fixture",
+      name: "Professional",
+      description: "For larger teams.",
+      price: "59",
+      billingCycle: "YEARLY",
+      maxCampaigns: 120,
+      maxUsers: 500,
+      trialDays: 30,
+      features: { "Premium Templates": false, apiAccess: true },
+    };
+
+    render(React.createElement(SubscriptionCmsPage, {
+      adminPlans: [
+        fixture as unknown as import("@/features/subscription/admin-plan-schema").AdminPlan,
+        professionalPlan as unknown as import("@/features/subscription/admin-plan-schema").AdminPlan,
+      ],
+    }));
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Compare API plans" })).toBeTruthy());
+    const table = screen.getByRole("table", { name: "Plan comparison" });
+    expect(within(table).getByRole("columnheader", { name: /Starter/ })).toBeTruthy();
+    expect(within(table).getByRole("columnheader", { name: /Professional/ })).toBeTruthy();
+    expect(within(table).getByText("$29.00")).toBeTruthy();
+    expect(within(table).getByText("$59.00")).toBeTruthy();
+
+    const usersRow = within(table).getByRole("row", { name: /Maximum users/ });
+    expect(within(usersRow).getByText("70")).toBeTruthy();
+    expect(within(usersRow).getByText("500")).toBeTruthy();
+
+    const featureRow = within(table).getByRole("row", { name: /Premium Templates/ });
+    expect(within(featureRow).getByText("Included")).toBeTruthy();
+    expect(within(featureRow).getByText("Not included")).toBeTruthy();
   });
 
   it("renders the friendly service error state for a failing upstream", () => {

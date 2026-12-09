@@ -51,7 +51,7 @@ const FEATURE_LABELS: Record<string, string> = {
     bulk_employee_import: "Bulk Employee Import",
 };
 
-function formatFeatureName(key: string): string {
+export function formatPlanFeatureName(key: string): string {
     return (
         FEATURE_LABELS[key] ||
         key
@@ -60,6 +60,12 @@ function formatFeatureName(key: string): string {
             .replace(/\b\w/g, (char) => char.toUpperCase())
             .trim()
     );
+}
+
+export function getPlanFeatureLabel(key: string, value: string | number | boolean): string {
+    return key.startsWith("feature_") && typeof value === "string"
+        ? value
+        : formatPlanFeatureName(key);
 }
 
 function formatLimit(value: number): string {
@@ -92,7 +98,7 @@ export function mapApiPlanToPlan(apiPlan: SubscriptionPlanResponse): Plan {
     const features = Object.entries(apiPlan.features || {}).map(([key, value]) => {
         const cmsFeatureText = key.startsWith("feature_") && typeof value === "string" ? value : null;
         const label = cmsFeatureText
-            ?? (typeof value === "number" ? `${formatFeatureName(key)}: ${value.toLocaleString()}` : formatFeatureName(key));
+            ?? (typeof value === "number" ? `${formatPlanFeatureName(key)}: ${value.toLocaleString()}` : formatPlanFeatureName(key));
         return {
             label,
             included: cmsFeatureText !== null || (typeof value === "boolean" ? value : typeof value === "number" ? value > 0 : value.trim().length > 0),

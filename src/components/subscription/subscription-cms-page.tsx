@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { BadgeCheck, Building2, Globe, Headset, Landmark, Lock, Rocket, Shield, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
+import { BadgeCheck, Building2, Check, Globe, Headset, Landmark, Lock, Rocket, Shield, ShieldCheck, Sparkles, TrendingUp, X } from "lucide-react";
 import type { AdminPlan } from "@/features/subscription/admin-plan-schema";
 import { SubscriptionPlanSection } from "@/components/subscription/subscription-plan-section";
-import { mapApiPlanToPlan } from "@/app/(main)/subscription/plans";
+import { getPlanFeatureLabel, mapApiPlanToPlan } from "@/app/(main)/subscription/plans";
 
 interface SubscriptionPlanRecord {
   id: string; name: string; badge: string | null; description: string; price: string;
@@ -48,6 +48,39 @@ function headingHighlight(heading: unknown, highlighted: unknown) {
   if (!word || !title.includes(word)) return title;
   const parts = title.split(word);
   return <>{parts.map((part, index) => <span key={index}>{part}{index < parts.length - 1 ? <span className="text-gradient">{word}</span> : null}</span>)}</>;
+}
+
+interface PlanComparisonRow {
+  id: string;
+  name: string;
+  values: Array<string | number | boolean | null>;
+}
+
+function getPlanFeatureComparisonRows(plans: AdminPlan[]): PlanComparisonRow[] {
+  const rows = new Map<string, PlanComparisonRow>();
+
+  plans.forEach((plan, planIndex) => {
+    Object.entries(plan.features).forEach(([key, value]) => {
+      const name = getPlanFeatureLabel(key, value).trim();
+      if (!name) return;
+
+      const id = name.toLocaleLowerCase();
+      const row = rows.get(id) ?? { id: `feature-${id}`, name, values: Array(plans.length).fill(null) };
+      row.values[planIndex] = key.startsWith("feature_") && typeof value === "string" ? true : value;
+      rows.set(id, row);
+    });
+  });
+
+  return Array.from(rows.values());
+}
+
+function formatPlanPrice(price: number, currency: string): string {
+  return new Intl.NumberFormat("en", {
+    style: "currency",
+    currency: currency.toUpperCase(),
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(price);
 }
 
 const fallbackPayload: SubscriptionPayload = {
@@ -124,8 +157,14 @@ export function SubscriptionCmsPage({ adminPlans, adminPlansLoading = false, adm
 
   const hero = payload.hero;
   const trustItems = payload.trustItems ?? [];
-  const plans = payload.plans ?? [];
   const comparison = payload.comparison;
+  const comparisonRows: PlanComparisonRow[] = [
+    { id: "maximum-users", name: "Maximum users", values: adminPlans.map((plan) => plan.maxUsers == null || plan.maxUsers === 0 ? "Unlimited" : plan.maxUsers) },
+    { id: "maximum-campaigns", name: "Maximum campaigns", values: adminPlans.map((plan) => plan.maxCampaigns == null || plan.maxCampaigns === 0 ? "Unlimited" : plan.maxCampaigns) },
+    { id: "billing-cycle", name: "Billing cycle", values: adminPlans.map((plan) => plan.billingCycle) },
+    { id: "free-trial", name: "Free trial", values: adminPlans.map((plan) => plan.trialDays != null && plan.trialDays > 0 ? `${plan.trialDays} days` : "No trial") },
+    ...getPlanFeatureComparisonRows(adminPlans),
+  ];
   const faq = payload.faq;
   const testimonials = payload.testimonials;
   const cta = payload.cta;
@@ -161,9 +200,66 @@ export function SubscriptionCmsPage({ adminPlans, adminPlansLoading = false, adm
       />
     ),
     comparison: comparison?.visible ? (
-      <section className="relative py-28">
-        <div className="text-center max-w-3xl mx-auto mb-16 px-6"><h2 className="text-3xl md:text-5xl font-extrabold mb-4">{String(comparison.title ?? "")}</h2>{comparison.subtitle ? <p className="text-slate-400 text-lg">{String(comparison.subtitle)}</p> : null}</div>
-        <div className="max-w-7xl mx-auto px-6 overflow-x-auto"><table className="w-full min-w-[900px] text-left"><thead><tr className="border-b border-phause-border"><th className="py-4 px-5" /><th className="py-4 px-5 text-center">{plans[0]?.name ?? ""}</th><th className="py-4 px-5 text-center">{plans[1]?.name ?? ""}</th><th className="py-4 px-5 text-center">{plans[2]?.name ?? ""}</th><th className="py-4 px-5 text-center">{plans[3]?.name ?? ""}</th><th className="py-4 px-5 text-center">{plans[4]?.name ?? ""}</th></tr></thead><tbody>{payload.comparisonRows.map((row) => <tr key={String(row.id)} className="border-b border-phause-border/40"><td className="py-4 px-5 text-sm font-semibold">{String(row.name)}</td>{[row.freeValue, row.starterValue, row.professionalValue, row.businessValue, row.enterpriseValue].map((value, index) => <td key={index} className="py-4 px-5 text-center text-sm text-slate-300">{String(value ?? "")}</td>)}</tr>)}</tbody></table></div>
+      <section className="relative overflow-hidden py-24 md:py-28">
+        <div className="absolute left-1/2 top-40 h-80 w-[min(80vw,900px)] -translate-x-1/2 rounded-full bg-phause-cyan/[0.06] blur-[120px]" />
+        <div className="relative z-10 mx-auto mb-12 max-w-3xl px-6 text-center md:mb-16">
+          <span className="mb-4 inline-flex rounded-full border border-phause-cyan/20 bg-phause-cyan/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-phause-cyan">Side-by-side comparison</span>
+          <h2 className="mb-4 text-3xl font-extrabold md:text-5xl">{String(comparison.title ?? "")}</h2>
+          {comparison.subtitle ? <p className="text-lg text-slate-400">{String(comparison.subtitle)}</p> : null}
+        </div>
+        <div className="relative z-10 mx-auto max-w-[90rem] px-4 md:px-6">
+          {adminPlansLoading ? (
+            <p role="status" className="glass rounded-2xl p-8 text-center text-slate-400">Loading plan comparison...</p>
+          ) : adminPlansError ? (
+            <p role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/10 p-8 text-center text-red-300">{adminPlansError}</p>
+          ) : adminPlans.length ? (
+            <div className="overflow-x-auto rounded-3xl border border-white/10 shadow-[0_24px_100px_rgba(0,0,0,0.28)]">
+              <table aria-label="Plan comparison" className="w-full min-w-[760px] border-separate border-spacing-0 text-left">
+                <thead>
+                  <tr>
+                    <th scope="col" className="sticky left-0 z-20 w-56 border-b border-white/10 bg-slate-950/95 px-5 py-5 text-xs font-semibold uppercase tracking-wider text-slate-400 backdrop-blur md:px-7">Plan features</th>
+                    {adminPlans.map((plan) => (
+                      <th key={plan.id} scope="col" className={`min-w-40 border-b border-l border-white/10 px-5 py-5 text-center md:px-7 ${plan.popular ? "bg-phause-cyan/[0.08]" : "bg-white/[0.02]"}`}>
+                        {plan.popular ? <span className="mb-2 inline-flex rounded-full bg-gradient-to-r from-phause-cyan to-phause-teal px-3 py-1 text-[10px] font-black uppercase tracking-wider text-phause-dark">Most popular</span> : null}
+                        <span className="block text-base font-extrabold text-white">{plan.name}</span>
+                        <span className="mt-1 block min-h-10 text-xs font-normal leading-relaxed text-slate-400">{plan.description}</span>
+                        <span className="mt-3 block text-2xl font-black text-gradient">{formatPlanPrice(plan.price, plan.currency)}</span>
+                        <span className="block text-xs font-medium text-slate-500">/ {plan.billingCycle === "YEARLY" ? "year" : "month"}</span>
+                        {plan.yearlyPrice != null && plan.billingCycle !== "YEARLY" ? <span className="mt-2 block text-xs text-slate-400">{formatPlanPrice(plan.yearlyPrice, plan.currency)} / year</span> : null}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {comparisonRows.map((row, rowIndex) => (
+                    <tr key={row.id} className={`group transition-colors hover:bg-white/[0.04] ${rowIndex === 4 ? "border-t border-white/10" : ""}`}>
+                      <th scope="row" className="sticky left-0 z-10 border-b border-white/[0.07] bg-slate-950/95 px-5 py-4 text-sm font-semibold text-slate-200 backdrop-blur md:px-7">{row.name}</th>
+                      {adminPlans.map((plan, planIndex) => {
+                        const value = row.values[planIndex];
+                        return (
+                          <td key={`${row.id}-${plan.id}`} className={`border-b border-l border-white/[0.07] px-5 py-4 text-center text-sm md:px-7 ${plan.popular ? "bg-phause-cyan/[0.035]" : ""}`}>
+                            {typeof value === "boolean" ? (
+                              <span className={`inline-flex items-center gap-1.5 font-medium ${value ? "text-phause-cyan" : "text-slate-500"}`}>
+                                {value ? <Check aria-hidden="true" className="h-4 w-4" /> : <X aria-hidden="true" className="h-4 w-4" />}
+                                {value ? "Included" : "Not included"}
+                              </span>
+                            ) : value == null || value === "" ? (
+                              <span className="text-slate-500">Not included</span>
+                            ) : (
+                              <span className="text-slate-300">{typeof value === "number" ? value.toLocaleString() : value}</span>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="glass rounded-2xl p-8 text-center text-slate-400">No plans are available to compare right now.</p>
+          )}
+        </div>
       </section>
     ) : null,
     faq: faq?.visible ? (
