@@ -5,7 +5,7 @@ export type LoginInput = {
   password: string;
 };
 
-const LOGOUT_REDIRECT_URL = "https://phause.webandappdevelopmenttech.com/login";
+const LOGOUT_REDIRECT_URL = "https://phause.webandappdevelopmenttech.com";
 
 export async function login(input: LoginInput) {
   const response = await fetch("/api/auth/login", {
