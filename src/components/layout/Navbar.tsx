@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect, useSyncExternalStore } from "react";
-import { getToken, clearToken } from "@/lib/auth";
-import { useRouter, usePathname } from "next/navigation";
+import { getToken, AUTH_CHANGE_EVENT } from "@/lib/auth";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "next/link";
@@ -11,9 +11,8 @@ import Image from "next/image";
 import Logo from "../../../public/logo/phause-logo.png";
 import RegistrationModal from "@/components/registration/RegistrationModal";
 import LoginModal from "@/components/auth/LoginModal";
+import { logoutUser } from "@/services/auth.service";
 import { NAV_LINKS, ROUTES } from "@/lib/routes";
-
-const AUTH_CHANGE_EVENT = "phause-auth-change";
 
 function subscribeToAuthChanges(onChange: () => void) {
   window.addEventListener("storage", onChange);
@@ -33,7 +32,6 @@ export default function Navbar({ initialBrandName = "Phause", initialLogoUrl = "
   const [navLinks, setNavLinks] = useState<{ label: string; href: string }[]>(NAV_LINKS);
   const [brandName, setBrandName] = useState(initialBrandName);
   const [logoUrl, setLogoUrl] = useState(initialLogoUrl);
-  const router = useRouter();
   const pathname = usePathname();
   const isLoggedIn = useSyncExternalStore(
     subscribeToAuthChanges,
@@ -136,11 +134,7 @@ export default function Navbar({ initialBrandName = "Phause", initialLogoUrl = "
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    clearToken();
-                    window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
-                    router.refresh();
-                  }}
+                  onClick={() => void logoutUser()}
                   className="rounded-full border border-phause-cyan/40 px-5 py-2.5 text-sm font-semibold text-phause-cyan transition-all duration-300 hover:bg-phause-cyan/10 hover:shadow-[0_0_20px_rgba(0,216,201,0.35)]"
                 >
                   Logout
@@ -198,28 +192,41 @@ export default function Navbar({ initialBrandName = "Phause", initialLogoUrl = "
                     {link.label}
                   </Link>
                 ))}
-                <div className="flex gap-4 border-t border-phause-border pt-3">
+                {isLoggedIn ? (
                   <button
                     type="button"
                     onClick={() => {
                       setOpen(false);
-                      setLoginOpen(true);
+                      void logoutUser();
                     }}
-                    className="flex-1 rounded-full border border-phause-cyan/40 px-4 py-2.5 text-center font-semibold text-phause-cyan"
+                    className="w-full rounded-full border border-phause-cyan/40 px-4 py-2.5 text-center font-semibold text-phause-cyan"
                   >
-                    Login
+                    Logout
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      setRegistrationOpen(true);
-                    }}
-                    className="flex-1 rounded-full bg-gradient-to-r from-phause-cyan to-phause-teal px-4 py-2.5 text-center font-bold text-phause-dark"
-                  >
-                    Register
-                  </button>
-                </div>
+                ) : (
+                  <div className="flex gap-4 border-t border-phause-border pt-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        setLoginOpen(true);
+                      }}
+                      className="flex-1 rounded-full border border-phause-cyan/40 px-4 py-2.5 text-center font-semibold text-phause-cyan"
+                    >
+                      Login
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        setRegistrationOpen(true);
+                      }}
+                      className="flex-1 rounded-full bg-gradient-to-r from-phause-cyan to-phause-teal px-4 py-2.5 text-center font-bold text-phause-dark"
+                    >
+                      Register
+                    </button>
+                  </div>
+                )}
               </div>
             </motion.div>
           )}

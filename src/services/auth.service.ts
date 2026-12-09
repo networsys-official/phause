@@ -1,7 +1,11 @@
+import { clearToken, getToken } from "@/lib/auth";
+
 export type LoginInput = {
   email: string;
   password: string;
 };
+
+const LOGOUT_REDIRECT_URL = "https://phause.webandappdevelopmenttech.com/login";
 
 export async function login(input: LoginInput) {
   const response = await fetch("/api/auth/login", {
@@ -17,6 +21,31 @@ export async function login(input: LoginInput) {
   }
 
   return result;
+}
+
+export async function logoutUser(): Promise<void> {
+  const token = getToken();
+
+  try {
+    if (token) {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok || result?.success === false) {
+        const message = result?.message || result?.error || `Logout failed (HTTP ${response.status}).`;
+        throw new Error(Array.isArray(message) ? message.join(" ") : message);
+      }
+    }
+  } catch (error) {
+    console.error("Logout API error:", error);
+  } finally {
+    clearToken();
+    window.location.assign(LOGOUT_REDIRECT_URL);
+  }
 }
 
 export async function requestPasswordReset(email: string) {

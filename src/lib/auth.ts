@@ -29,6 +29,8 @@ export function getToken(): string | null {
     try {
         return (
             localStorage.getItem(TOKEN_KEY) ||
+            localStorage.getItem("access_token") ||
+            sessionStorage.getItem("access_token") ||
             sessionStorage.getItem(TOKEN_KEY)
         );
     } catch {
@@ -42,14 +44,17 @@ export function getToken(): string | null {
 export function clearToken(): void {
     if (typeof window === "undefined") return;
 
-    try {
-        localStorage.removeItem(TOKEN_KEY);
-        sessionStorage.removeItem(TOKEN_KEY);
-
-        window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
-    } catch (error) {
-        console.error("Failed to clear authentication token:", error);
+    const storageKeys = [TOKEN_KEY, "access_token", "refresh_token", "user"];
+    for (const storageName of ["localStorage", "sessionStorage"] as const) {
+        try {
+            const storage = window[storageName];
+            for (const key of storageKeys) storage.removeItem(key);
+        } catch (error) {
+            console.error(`Failed to clear authentication data from ${storageName}:`, error);
+        }
     }
+
+    window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
 }
 
 /**
