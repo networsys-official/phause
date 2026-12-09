@@ -69,6 +69,6 @@ describe("auth logout", () => {
     expect(localStorage.getItem("access_token")).toBeNull();
     expect(localStorage.getItem("refresh_token")).toBeNull();
     expect(localStorage.getItem("user")).toBeNull();
-    expect(locationAssign).toHaveBeenCalledWith("https://phause.webandappdevelopmenttech.com/");
+    expect(locationAssign).toHaveBeenCalledWith("https://phause.webandappdevelopmenttech.com");
   });
 });
