@@ -30,6 +30,7 @@ async function patchRequest(body: Record<string, unknown>) {
 describe("page menu visibility integration", () => {
   const suffix = `${process.pid}-${Date.now()}`;
   const slugs: string[] = [];
+  const navigationItemIds: string[] = [];
 
   beforeAll(async () => {
     const home = await prisma.page.upsert({
@@ -66,6 +67,9 @@ describe("page menu visibility integration", () => {
   });
 
   afterAll(async () => {
+    if (navigationItemIds.length) {
+      await prisma.navigationItem.deleteMany({ where: { id: { in: navigationItemIds } } }).catch(() => undefined);
+    }
     for (const slug of slugs) {
       const page = await prisma.page.findUnique({ where: { slug } }).catch(() => null);
       if (page) {
@@ -77,6 +81,26 @@ describe("page menu visibility integration", () => {
       }
     }
     await prisma.$disconnect();
+  });
+
+  it("returns dropdown children even when they share the parent URL", async () => {
+    const navigation = await prisma.navigation.findUnique({ where: { key: "main" } });
+    expect(navigation).not.toBeNull();
+
+    const parent = await prisma.navigationItem.create({
+      data: { navigationId: navigation!.id, label: `Dropdown ${suffix}`, href: `/dropdown-test-${suffix}`, position: 100, status: "PUBLISHED", version: 1 },
+    });
+    navigationItemIds.push(parent.id);
+    const child = await prisma.navigationItem.create({
+      data: { navigationId: navigation!.id, label: `Overview ${suffix}`, href: `/dropdown-test-${suffix}`, parentId: parent.id, position: 101, status: "PUBLISHED", version: 1 },
+    });
+    navigationItemIds.push(child.id);
+
+    const result = await (await getNavigation()).json() as {
+      navigation: { items: Array<{ id: string; parentId: string | null; label: string; href: string }> };
+    };
+    expect(result.navigation.items).toContainEqual(expect.objectContaining({ id: parent.id, parentId: null }));
+    expect(result.navigation.items).toContainEqual(expect.objectContaining({ id: child.id, parentId: parent.id }));
   });
 
   it("creates published pages in both menus and removes them on delete", async () => {
@@ -247,11 +271,13 @@ describe("page menu visibility integration", () => {
     expect(reserved.status).toBe(400);
   });
 
-  it("returns exactly one Home item at the root href", async () => {
+  it("keeps the Home root link unique when configured", async () => {
     const navigation = await (await getNavigation()).json() as { navigation: { items: Array<{ href: string; label: string }> } };
     const homeItems = navigation.navigation.items.filter((item) => item.label === "Home" || item.href === "/");
-    expect(homeItems).toHaveLength(1);
-    expect(homeItems[0]).toEqual(expect.objectContaining({ href: "/", label: "Home" }));
+    expect(homeItems.length).toBeLessThanOrEqual(1);
+    if (homeItems.length) {
+      expect(homeItems[0]).toEqual(expect.objectContaining({ href: "/", label: "Home" }));
+    }
   });
 
   it("edits page-level title without changing existing block data", async () => {

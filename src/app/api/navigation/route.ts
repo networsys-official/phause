@@ -56,6 +56,17 @@ export async function PUT(request: NextRequest) {
         return fail(`"${text}" needs a link that starts with /, https://, mailto: or tel:.`, 400);
       }
     }
+    const itemsById = new Map<string, (typeof items)[number]>();
+    for (const item of items) {
+      if (item.id) itemsById.set(item.id, item);
+    }
+    for (const item of items) {
+      if (!item.parentId) continue;
+      const parent = itemsById.get(item.parentId);
+      if (!parent || parent.id === item.id || parent.parentId) {
+        return fail(`"${item.label}" must be nested under a top-level menu item.`, 400);
+      }
+    }
 
     await prisma.$transaction(async (tx) => {
       const record = await tx.navigation.upsert({
@@ -65,10 +76,14 @@ export async function PUT(request: NextRequest) {
       });
 
       if (removedIds.length) {
+        await tx.navigationItem.updateMany({
+          where: { navigationId: record.id, parentId: { in: removedIds }, deletedAt: null },
+          data: { parentId: null },
+        });
         await tx.navigationItem.updateMany({ where: { id: { in: removedIds }, navigationId: record.id, deletedAt: null }, data: { deletedAt: new Date() } });
       }
 
-      for (const item of items) {
+      for (const item of [...items].sort((left, right) => Number(Boolean(left.parentId)) - Number(Boolean(right.parentId)) || left.position - right.position)) {
         const linkedPage = item.pageId ? await tx.page.findUnique({ where: { id: item.pageId } }) : null;
         if (item.pageId && (!linkedPage || linkedPage.deletedAt)) continue;
 
@@ -79,11 +94,18 @@ export async function PUT(request: NextRequest) {
             ? await tx.navigationItem.findFirst({ where: { id: item.id, navigationId: record.id, deletedAt: null } })
             : await tx.navigationItem.findFirst({ where: { navigationId: record.id, href, deletedAt: null } });
 
-        const data = { label: item.label, href, position: item.position, status: linkedPage ? linkedPage.status : ("PUBLISHED" as const), pageId: linkedPage?.id ?? null };
+        const data = {
+          label: item.label,
+          href,
+          position: item.position,
+          status: linkedPage ? linkedPage.status : ("PUBLISHED" as const),
+          pageId: linkedPage?.id ?? null,
+          parentId: item.parentId ?? null,
+        };
         if (existingItem) {
           await tx.navigationItem.update({ where: { id: existingItem.id }, data });
         } else {
-          await tx.navigationItem.create({ data: { navigationId: record.id, ...data } });
+          await tx.navigationItem.create({ data: { ...(item.id ? { id: item.id } : {}), navigationId: record.id, ...data } });
         }
       }
 

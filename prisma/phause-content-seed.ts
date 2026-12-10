@@ -188,16 +188,19 @@ async function seedFooter(tx: Tx, pack: Pack, migrate: boolean) {
 
 async function seedNavigation(tx: Tx, migrate: boolean) {
   const proposed = [
-    { label: "Home", href: "/", position: 0 },
-    { label: "Platform", href: "/services", position: 1 },
-    { label: "How It Works", href: "/how-it-works", position: 2 },
-    { label: "Solutions", href: "/solutions", position: 3 },
-    { label: "About Us", href: "/about", position: 4 },
-    { label: "Resources", href: "/blog", position: 5 },
-    { label: "Knowledge Base", href: "/knowledge-base", position: 6 },
-    { label: "Pricing", href: "/subscription", position: 7 },
-    { label: "Contact Us", href: "/contact", position: 8 },
-  ];
+    { key: "platform", label: "Platform", href: "/services", position: 0 },
+    { key: "platform-overview", parentKey: "platform", label: "Platform Overview", href: "/services", position: 1 },
+    { key: "how-it-works", parentKey: "platform", label: "How It Works", href: "/how-it-works", position: 2 },
+    { key: "solutions", label: "Solutions", href: "/solutions", position: 3 },
+    { key: "pricing", label: "Pricing", href: "/subscription", position: 4 },
+    { key: "resources", label: "Resources", href: "/blog", position: 5 },
+    { key: "resources-index", parentKey: "resources", label: "Resources", href: "/blog", position: 6 },
+    { key: "knowledge-base", parentKey: "resources", label: "Knowledge Base", href: "/knowledge-base", position: 7 },
+    { key: "faqs", parentKey: "resources", label: "FAQs", href: "/faq", position: 8 },
+    { key: "company", label: "Company", href: "/about", position: 9 },
+    { key: "about-us", parentKey: "company", label: "About Us", href: "/about", position: 10 },
+    { key: "contact-us", parentKey: "company", label: "Contact Us", href: "/contact", position: 11 },
+  ] satisfies Array<{ key: string; parentKey?: string; label: string; href: string; position: number }>;
 
   const navigation = await tx.navigation.upsert({
     where: { key: "main" },
@@ -208,9 +211,17 @@ async function seedNavigation(tx: Tx, migrate: boolean) {
   if (migrate) {
     await tx.navigationItem.updateMany({ where: { navigationId: navigation.id, deletedAt: null }, data: { deletedAt: new Date() } });
   }
+  const itemIds = new Map<string, string>();
   for (const item of proposed) {
-    const existingItem = migrate ? null : await tx.navigationItem.findFirst({ where: { navigationId: navigation.id, href: item.href, deletedAt: null } });
-    if (!existingItem) await tx.navigationItem.create({ data: { navigationId: navigation.id, label: item.label, href: item.href, position: item.position, status: "PUBLISHED", version: 1 } });
+    const parentId = item.parentKey ? itemIds.get(item.parentKey) : null;
+    if (item.parentKey && !parentId) throw new Error(`Missing navigation parent "${item.parentKey}".`);
+    const existingItem = migrate ? null : await tx.navigationItem.findFirst({
+      where: { navigationId: navigation.id, label: item.label, href: item.href, parentId, deletedAt: null },
+    });
+    const savedItem = existingItem ?? await tx.navigationItem.create({
+      data: { navigationId: navigation.id, label: item.label, href: item.href, position: item.position, status: "PUBLISHED", version: 1, parentId },
+    });
+    itemIds.set(item.key, savedItem.id);
   }
   await audit(tx, "Navigation", navigation.id, "UPDATE", { proposed }, { navigationId: navigation.id });
 }

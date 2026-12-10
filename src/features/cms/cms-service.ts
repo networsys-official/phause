@@ -108,10 +108,11 @@ export function normalizePageInput(input: Partial<CmsPageInput> = {}): CmsPageIn
   };
 }
 
-export function normalizeNavigationItems(items: Array<{ id?: string; pageId?: string | null; pageTitle?: string | null; label?: string; href?: string; position?: number }>) {
+export function normalizeNavigationItems(items: Array<{ id?: string; parentId?: string | null; pageId?: string | null; pageTitle?: string | null; label?: string; href?: string; position?: number }>) {
   return (items ?? [])
     .map((item, index) => ({
       id: item.id,
+      parentId: item.parentId ?? null,
       pageId: item.pageId ?? null,
       pageTitle: item.pageTitle ?? null,
       label: (item.label ?? "Untitled").toString().trim() || `Link ${index + 1}`,

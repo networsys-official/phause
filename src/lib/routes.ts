@@ -18,17 +18,20 @@ export const ROUTES = {
   faq: "/faq",
 } as const;
 
-/** Navigation links shown in the Navbar */
-export const NAV_LINKS: { label: string; href: string }[] = [
-  { label: "Home", href: ROUTES.home },
-  { label: "Platform", href: ROUTES.services },
-  { label: "How It Works", href: ROUTES.howItWorks },
-  { label: "Solutions", href: ROUTES.solutions },
-  { label: "About Us", href: ROUTES.about },
-  { label: "Resources", href: ROUTES.blog },
-  { label: "Knowledge Base", href: ROUTES.docs },
-  { label: "Pricing", href: ROUTES.subscription },
-  { label: "Contact Us", href: ROUTES.contact },
+/** Fallback navigation shown only when the CMS navigation request is unavailable. */
+export const NAV_LINKS: { id: string; parentId?: string; label: string; href: string }[] = [
+  { id: "fallback-platform", label: "Platform", href: ROUTES.services },
+  { id: "fallback-platform-overview", parentId: "fallback-platform", label: "Platform Overview", href: ROUTES.services },
+  { id: "fallback-how-it-works", parentId: "fallback-platform", label: "How It Works", href: ROUTES.howItWorks },
+  { id: "fallback-solutions", label: "Solutions", href: ROUTES.solutions },
+  { id: "fallback-pricing", label: "Pricing", href: ROUTES.subscription },
+  { id: "fallback-resources", label: "Resources", href: ROUTES.blog },
+  { id: "fallback-resources-index", parentId: "fallback-resources", label: "Resources", href: ROUTES.blog },
+  { id: "fallback-knowledge-base", parentId: "fallback-resources", label: "Knowledge Base", href: ROUTES.docs },
+  { id: "fallback-faqs", parentId: "fallback-resources", label: "FAQs", href: ROUTES.faq },
+  { id: "fallback-company", label: "Company", href: ROUTES.about },
+  { id: "fallback-about-us", parentId: "fallback-company", label: "About Us", href: ROUTES.about },
+  { id: "fallback-contact-us", parentId: "fallback-company", label: "Contact Us", href: ROUTES.contact },
 ];
 
 export const FOOTER_QUICK_LINKS: { label: string; href: string }[] = [

@@ -4,9 +4,11 @@ const upsertMock = vi.fn();
 const deleteManyMock = vi.fn();
 const createManyMock = vi.fn();
 const countMock = vi.fn();
+const { navigationFindFirstMock } = vi.hoisted(() => ({ navigationFindFirstMock: vi.fn() }));
 
 vi.mock("@/infrastructure/database/prisma", () => ({
   prisma: {
+    navigation: { findFirst: navigationFindFirstMock },
     $transaction: async (callback: (tx: Record<string, unknown>) => Promise<void>) => callback({
       media: { count: countMock, deleteMany: deleteManyMock, upsert: upsertMock },
       page: {
@@ -25,7 +27,7 @@ vi.mock("@/infrastructure/database/prisma", () => ({
   },
 }));
 
-import { hasDefaultCmsContent } from "@/features/cms/content-service";
+import { getNavigationConfig, hasDefaultCmsContent } from "@/features/cms/content-service";
 
 describe("cms content service", () => {
   beforeEach(() => {
@@ -40,5 +42,23 @@ describe("cms content service", () => {
     expect(upsertMock).not.toHaveBeenCalled();
     expect(deleteManyMock).not.toHaveBeenCalled();
     expect(createManyMock).not.toHaveBeenCalled();
+  });
+
+  it("preserves a dropdown child when its URL matches the parent URL", async () => {
+    navigationFindFirstMock.mockResolvedValue({
+      key: "main",
+      label: "Main navigation",
+      items: [
+        { id: "platform", parentId: null, label: "Platform", href: "/services", position: 0, pageId: null, status: "PUBLISHED", page: null },
+        { id: "overview", parentId: "platform", label: "Platform Overview", href: "/services", position: 1, pageId: null, status: "PUBLISHED", page: null },
+      ],
+    });
+
+    const navigation = await getNavigationConfig();
+
+    expect(navigation.items).toEqual([
+      expect.objectContaining({ id: "platform", parentId: null, href: "/services" }),
+      expect.objectContaining({ id: "overview", parentId: "platform", href: "/services" }),
+    ]);
   });
 });

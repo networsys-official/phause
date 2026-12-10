@@ -5,6 +5,46 @@ import { applyPhauseContentPack } from "./phause-content-seed";
 import { applyContentPatches } from "../src/features/cms/content-patches";
 import { ensureDocArticles } from "../src/features/docs/docs-seed";
 
+type NavigationSignatureItem = { label: string; href: string; position: number; status?: string; parentId?: string | null };
+
+const legacyMainNavigationSignatures: NavigationSignatureItem[][] = [
+	[
+		{ label: "Home", href: "/", position: 0 },
+		{ label: "About Us", href: "/about", position: 1 },
+		{ label: "Services", href: "/services", position: 2 },
+		{ label: "Blog", href: "/blog", position: 3 },
+		{ label: "Knowledge Base", href: "/knowledge-base", position: 4 },
+		{ label: "Subscription", href: "/subscription", position: 5 },
+		{ label: "Contact Us", href: "/contact", position: 6 },
+	],
+	[
+		{ label: "Home", href: "/", position: 0 },
+		{ label: "Platform", href: "/services", position: 1 },
+		{ label: "How It Works", href: "/how-it-works", position: 2 },
+		{ label: "Solutions", href: "/solutions", position: 3 },
+		{ label: "About Us", href: "/about", position: 4 },
+		{ label: "Resources", href: "/blog", position: 5 },
+		{ label: "Knowledge Base", href: "/knowledge-base", position: 6 },
+		{ label: "Pricing", href: "/subscription", position: 7 },
+		{ label: "Contact Us", href: "/contact", position: 8 },
+	],
+];
+
+function isLegacyMainNavigation(items: NavigationSignatureItem[]) {
+	if (items.some((item) => item.status !== "PUBLISHED" || item.parentId)) return false;
+	const signature = items
+		.map((item) => `${item.position}:${item.label.trim()}:${item.href.trim()}`)
+		.sort()
+		.join("|");
+
+	return legacyMainNavigationSignatures.some((legacyItems) =>
+		legacyItems
+			.map((item) => `${item.position}:${item.label}:${item.href}`)
+			.sort()
+			.join("|") === signature,
+	);
+}
+
 const defaultFaqs = [
 	{
 		slug: "faq-verify-1793703803798",
@@ -237,9 +277,69 @@ async function ensureCmsDefaults() {
 		const created = await prisma.navigation.create({
 			data: { key: defaultNavigationSeed.key, slug: "main-navigation", label: defaultNavigationSeed.label, href: "/", position: 0, status: "PUBLISHED", version: 1 },
 		});
-		await prisma.navigationItem.createMany({
-			data: defaultNavigationSeed.items.map((item) => ({ navigationId: created.id, label: item.label, href: item.href, position: item.position, status: "PUBLISHED", version: 1 })),
+		const itemIds = new Map<string, string>();
+		for (const item of defaultNavigationSeed.items) {
+			const parentId = item.parentKey ? itemIds.get(item.parentKey) : null;
+			if (item.parentKey && !parentId) throw new Error(`Missing navigation parent "${item.parentKey}".`);
+			const createdItem = await prisma.navigationItem.create({
+				data: {
+					navigationId: created.id,
+					label: item.label,
+					href: item.href,
+					position: item.position,
+					status: "PUBLISHED",
+					version: 1,
+					parentId,
+				},
+			});
+			itemIds.set(item.key, createdItem.id);
+		}
+	} else {
+		const existingItems = await prisma.navigationItem.findMany({
+			where: { navigationId: navigation.id, deletedAt: null },
+			select: { id: true, label: true, href: true, position: true, status: true, parentId: true },
 		});
+		if (isLegacyMainNavigation(existingItems)) {
+			await prisma.$transaction(async (tx) => {
+				const currentItems = await tx.navigationItem.findMany({
+					where: { navigationId: navigation.id, deletedAt: null },
+					select: { id: true, label: true, href: true, position: true, status: true, parentId: true },
+				});
+				if (!isLegacyMainNavigation(currentItems)) return;
+
+				await tx.navigationItem.updateMany({
+					where: { navigationId: navigation.id, deletedAt: null },
+					data: { deletedAt: new Date() },
+				});
+				const itemIds = new Map<string, string>();
+				for (const item of defaultNavigationSeed.items) {
+					const parentId = item.parentKey ? itemIds.get(item.parentKey) : null;
+					if (item.parentKey && !parentId) throw new Error(`Missing navigation parent "${item.parentKey}".`);
+					const createdItem = await tx.navigationItem.create({
+						data: {
+							navigationId: navigation.id,
+							label: item.label,
+							href: item.href,
+							position: item.position,
+							status: "PUBLISHED",
+							version: 1,
+							parentId,
+						},
+					});
+					itemIds.set(item.key, createdItem.id);
+				}
+				await tx.auditLog.create({
+					data: {
+						entityType: "Navigation",
+						entityId: navigation.id,
+						action: "UPDATE",
+						actor: "system",
+						metadata: { reason: "Upgrade legacy starter menu to CMS dropdown navigation" },
+						navigationId: navigation.id,
+					},
+				});
+			});
+		}
 	}
 
 	const footer = await prisma.footer.findUnique({ where: { slug: "main-footer" } }).catch(() => null);

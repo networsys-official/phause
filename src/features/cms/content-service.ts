@@ -46,19 +46,7 @@ export async function bootstrapAdminUser() {
   }
 }
 
-const defaultNavigation = {
-  key: "main",
-  label: "Main navigation",
-  items: [
-    { label: "Home", href: "/", position: 0 },
-    { label: "About Us", href: "/about", position: 1 },
-    { label: "Services", href: "/services", position: 2 },
-    { label: "Blog", href: "/blog", position: 3 },
-    { label: "Knowledge Base", href: "/knowledge-base", position: 4 },
-    { label: "Subscription", href: "/subscription", position: 5 },
-    { label: "Contact Us", href: "/contact", position: 6 },
-  ],
-};
+const defaultNavigation = { key: "main" };
 
 const defaultFooter = {
   title: "Phause",
@@ -857,24 +845,27 @@ export async function getNavigationConfig() {
     });
 
     if (navigation) {
-      type VisibleNavigationItem = { id: string; label: string; href: string; position: number; pageId: string | null; pageTitle: string | null };
+      type VisibleNavigationItem = { id: string; parentId: string | null; label: string; href: string; position: number; pageId: string | null; pageTitle: string | null };
       const visibleItems: VisibleNavigationItem[] = navigation.items.flatMap((item): VisibleNavigationItem[] => {
         if (item.pageId) {
           if (item.page?.status !== "PUBLISHED" || item.page.deletedAt) return [];
-          return [{ id: item.id, label: item.label, href: slugToHref(item.page.slug), position: item.position, pageId: item.pageId, pageTitle: item.page.title }];
+          return [{ id: item.id, parentId: item.parentId, label: item.label, href: slugToHref(item.page.slug), position: item.position, pageId: item.pageId, pageTitle: item.page.title }];
         }
         if (item.status !== "PUBLISHED") return [];
-        return [{ id: item.id, label: item.label, href: item.href, position: item.position, pageId: null, pageTitle: null }];
+        return [{ id: item.id, parentId: item.parentId, label: item.label, href: item.href, position: item.position, pageId: null, pageTitle: null }];
       });
 
       const dedupedVisibleItems: VisibleNavigationItem[] = [];
       const seenPageIds = new Set<string>();
       const seenHrefs = new Set<string>();
       for (const item of visibleItems.sort((left, right) => left.position - right.position)) {
-        if (item.pageId && seenPageIds.has(item.pageId)) continue;
-        if (seenHrefs.has(item.href)) continue;
-        if (item.pageId) seenPageIds.add(item.pageId);
-        seenHrefs.add(item.href);
+        const scope = item.parentId ?? "root";
+        const scopedPageId = item.pageId ? `${scope}:${item.pageId}` : null;
+        const scopedHref = `${scope}:${item.href}`;
+        if (scopedPageId && seenPageIds.has(scopedPageId)) continue;
+        if (seenHrefs.has(scopedHref)) continue;
+        if (scopedPageId) seenPageIds.add(scopedPageId);
+        seenHrefs.add(scopedHref);
         dedupedVisibleItems.push(item);
       }
 

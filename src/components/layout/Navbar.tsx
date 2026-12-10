@@ -4,7 +4,7 @@ import { useState, useEffect, useSyncExternalStore } from "react";
 import { getToken, AUTH_CHANGE_EVENT } from "@/lib/auth";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Menu, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -13,6 +13,8 @@ import RegistrationModal from "@/components/registration/RegistrationModal";
 import LoginModal from "@/components/auth/LoginModal";
 import { logoutUser } from "@/services/auth.service";
 import { NAV_LINKS, ROUTES } from "@/lib/routes";
+
+type NavbarLink = { id?: string; parentId?: string | null; label: string; href: string };
 
 function subscribeToAuthChanges(onChange: () => void) {
   window.addEventListener("storage", onChange);
@@ -24,12 +26,22 @@ function subscribeToAuthChanges(onChange: () => void) {
   };
 }
 
-export default function Navbar({ initialBrandName = "Phause", initialLogoUrl = "/logo/phause-logo.png" }: { initialBrandName?: string; initialLogoUrl?: string } = {}) {
+export default function Navbar({
+  initialBrandName = "Phause",
+  initialLogoUrl = "/logo/phause-logo.png",
+  initialNavigation = NAV_LINKS,
+}: {
+  initialBrandName?: string;
+  initialLogoUrl?: string;
+  initialNavigation?: NavbarLink[];
+} = {}) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const [expandedMobileGroup, setExpandedMobileGroup] = useState<string | null>(null);
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
-  const [navLinks, setNavLinks] = useState<{ label: string; href: string }[]>(NAV_LINKS);
+  const [navLinks, setNavLinks] = useState<NavbarLink[]>(initialNavigation);
   const [brandName, setBrandName] = useState(initialBrandName);
   const [logoUrl, setLogoUrl] = useState(initialLogoUrl);
   const pathname = usePathname();
@@ -42,6 +54,9 @@ export default function Navbar({ initialBrandName = "Phause", initialLogoUrl = "
   const isActiveRoute = (href: string) => href === "/"
     ? pathname === "/"
     : pathname === href || pathname.startsWith(`${href}/`);
+  const topLevelLinks = navLinks.filter((link) => !link.parentId || !navLinks.some((candidate) => candidate.id === link.parentId));
+  const childrenFor = (link: NavbarLink) => link.id ? navLinks.filter((candidate) => candidate.parentId === link.id) : [];
+  const linkKey = (link: NavbarLink, index: number) => link.id ?? `${link.label}-${link.href}-${index}`;
 
   useEffect(() => {
     const fn = () => setScrolled(window.scrollY > 40);
@@ -53,15 +68,18 @@ export default function Navbar({ initialBrandName = "Phause", initialLogoUrl = "
     const loadNavigation = async () => {
       try {
         const response = await fetch("/api/navigation", { cache: "no-store" });
+        if (!response.ok) throw new Error("Navigation request failed.");
         const payload = await response.json();
 
-        if (payload?.navigation?.items) {
-          setNavLinks(payload.navigation.items
-            .filter((item: { status?: string; deletedAt?: string | null }) => item.status !== "DRAFT" && item.status !== "ARCHIVED" && !item.deletedAt)
-            .map((item: { label: string; href: string }) => ({ label: item.label, href: item.href })));
-        } else {
-          setNavLinks([]);
-        }
+        if (!Array.isArray(payload?.navigation?.items)) throw new Error("Navigation response is invalid.");
+        setNavLinks(payload.navigation.items
+          .filter((item: { status?: string; deletedAt?: string | null }) => item.status !== "DRAFT" && item.status !== "ARCHIVED" && !item.deletedAt)
+          .map((item: { id?: string; parentId?: string | null; label: string; href: string }) => ({
+            id: item.id,
+            parentId: item.parentId,
+            label: item.label,
+            href: item.href,
+          })));
 
         try {
           const settingsResponse = await fetch("/api/settings", { cache: "no-store" });
@@ -76,12 +94,12 @@ export default function Navbar({ initialBrandName = "Phause", initialLogoUrl = "
           setBrandName(payload.navigation.label.replace(" navigation", ""));
         }
       } catch {
-        setNavLinks(NAV_LINKS);
+        setNavLinks(initialNavigation);
       }
     };
 
     void loadNavigation();
-  }, []);
+  }, [initialNavigation]);
 
   return (
     <>
@@ -103,25 +121,80 @@ export default function Navbar({ initialBrandName = "Phause", initialLogoUrl = "
             </Link>
           </motion.div>
 
-          <div className="hidden min-w-0 items-center gap-2 xl:flex">
-            {navLinks.map((link, i) => (
+          <div className="hidden min-w-0 items-center gap-5 xl:flex">
+            {topLevelLinks.map((link, i) => {
+              const children = childrenFor(link);
+              const key = linkKey(link, i);
+              const active = isActiveRoute(link.href) || children.some((child) => isActiveRoute(child.href));
+              const dropdownId = `navbar-dropdown-${i}`;
+              return (
               <motion.div
-                key={`${link.label}-${i}`}
+                key={key}
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 * i }}
-                whileHover={{ y: -2 }}
                 className="relative"
+                onMouseEnter={() => children.length > 0 && setActiveDropdown(key)}
+                onMouseLeave={() => setActiveDropdown((current) => current === key ? null : current)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setActiveDropdown(null);
+                }}
               >
-                <Link
-                  href={link.href}
-                  className={`group relative whitespace-nowrap text-xs 2xl:text-sm font-medium transition-colors ${isActiveRoute(link.href) ? "text-phause-cyan" : "text-slate-300 hover:text-phause-cyan"}`}
-                >
-                  {link.label}
-                  <span className={`absolute -bottom-1 left-0 h-[2px] bg-phause-cyan transition-all duration-300 ${isActiveRoute(link.href) ? "w-full" : "w-0 group-hover:w-full"}`} />
-                </Link>
+                <div className="flex items-center gap-0.5">
+                  <Link
+                    href={link.href}
+                    onClick={() => setActiveDropdown(null)}
+                    className={`group relative whitespace-nowrap text-xs font-medium transition-colors 2xl:text-sm ${active ? "text-phause-cyan" : "text-slate-300 hover:text-phause-cyan"}`}
+                  >
+                    {link.label}
+                    <span className={`absolute -bottom-1 left-0 h-[2px] bg-phause-cyan transition-all duration-300 ${active ? "w-full" : "w-0 group-hover:w-full"}`} />
+                  </Link>
+                  {children.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveDropdown((current) => current === key ? null : key)}
+                      aria-label={`Toggle ${link.label} dropdown`}
+                      aria-haspopup="true"
+                      aria-expanded={activeDropdown === key}
+                      aria-controls={dropdownId}
+                      className={`rounded-full p-1 transition-colors hover:bg-white/5 ${active ? "text-phause-cyan" : "text-slate-400 hover:text-phause-cyan"}`}
+                    >
+                      <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${activeDropdown === key ? "rotate-180" : ""}`} />
+                    </button>
+                  ) : null}
+                </div>
+                <AnimatePresence>
+                  {children.length > 0 && activeDropdown === key ? (
+                    <motion.div
+                      id={dropdownId}
+                      initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                      transition={{ duration: 0.16 }}
+                      className="absolute left-1/2 top-full z-50 w-72 -translate-x-1/2 pt-4"
+                    >
+                      <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-950/95 p-2 shadow-[0_24px_70px_rgba(0,0,0,0.5)] backdrop-blur-2xl">
+                        <div className="px-3 pb-2 pt-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-500">{link.label}</div>
+                        <div className="space-y-1">
+                          {children.map((child, childIndex) => (
+                            <Link
+                              key={linkKey(child, childIndex)}
+                              href={child.href}
+                              onClick={() => setActiveDropdown(null)}
+                              className={`group flex items-center justify-between rounded-xl px-3 py-3 text-sm transition-colors ${isActiveRoute(child.href) ? "bg-phause-cyan/10 text-phause-cyan" : "text-slate-300 hover:bg-white/[0.06] hover:text-white"}`}
+                            >
+                              {child.label}
+                              <ArrowRight className="h-3.5 w-3.5 -translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-70" />
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
               </motion.div>
-            ))}
+              );
+            })}
 
             {isLoggedIn ? (
               <>
@@ -182,16 +255,57 @@ export default function Navbar({ initialBrandName = "Phause", initialLogoUrl = "
               className="glass mx-4 mt-3 overflow-hidden rounded-2xl"
             >
               <div className="flex flex-col gap-5 p-6">
-                {navLinks.map((link) => (
-                  <Link
-                    key={link.label}
-                    href={link.href}
-                    onClick={() => setOpen(false)}
-                    className={`font-medium transition-colors ${isActiveRoute(link.href) ? "text-phause-cyan" : "text-slate-200 hover:text-phause-cyan"}`}
-                  >
-                    {link.label}
-                  </Link>
-                ))}
+                {topLevelLinks.map((link, index) => {
+                  const children = childrenFor(link);
+                  const key = linkKey(link, index);
+                  const active = isActiveRoute(link.href) || children.some((child) => isActiveRoute(child.href));
+                  return (
+                    <div key={key} className="space-y-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <Link
+                          href={link.href}
+                          onClick={() => setOpen(false)}
+                          className={`font-medium transition-colors ${active ? "text-phause-cyan" : "text-slate-200 hover:text-phause-cyan"}`}
+                        >
+                          {link.label}
+                        </Link>
+                        {children.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setExpandedMobileGroup((current) => current === key ? null : key)}
+                            aria-label={`Toggle ${link.label} dropdown`}
+                            aria-haspopup="true"
+                            aria-expanded={expandedMobileGroup === key}
+                            className="rounded-full p-2 text-slate-400 transition-colors hover:bg-white/5 hover:text-phause-cyan"
+                          >
+                            <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${expandedMobileGroup === key ? "rotate-180" : ""}`} />
+                          </button>
+                        ) : null}
+                      </div>
+                      <AnimatePresence initial={false}>
+                        {children.length > 0 && expandedMobileGroup === key ? (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            className="ml-1 space-y-1 overflow-hidden border-l border-phause-cyan/20 pl-4"
+                          >
+                            {children.map((child, childIndex) => (
+                              <Link
+                                key={linkKey(child, childIndex)}
+                                href={child.href}
+                                onClick={() => setOpen(false)}
+                                className={`block rounded-lg px-3 py-2 text-sm transition-colors ${isActiveRoute(child.href) ? "text-phause-cyan" : "text-slate-400 hover:text-white"}`}
+                              >
+                                {child.label}
+                              </Link>
+                            ))}
+                          </motion.div>
+                        ) : null}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
                 {isLoggedIn ? (
                   <button
                     type="button"

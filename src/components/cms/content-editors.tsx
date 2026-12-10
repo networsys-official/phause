@@ -43,7 +43,7 @@ type PageRecord = {
   blocks: Array<{ id: string; type: string; order: number; props: Record<string, unknown> }>;
 };
 
-type NavigationItem = { id?: string; pageId?: string | null; pageTitle?: string | null; type?: string; label: string; href: string; position: number };
+type NavigationItem = { id?: string; parentId?: string | null; pageId?: string | null; pageTitle?: string | null; type?: string; label: string; href: string; position: number };
 
 type FooterRecord = {
   title: string;
@@ -405,12 +405,12 @@ export function NavigationEditor({ navigation }: { navigation: { key: string; la
   // Text typed in order boxes that has not been applied (re-sorted) yet, keyed by row.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
-  const rowKey = (item: { id?: string; href: string }) => item.id ?? item.href;
-  const snapshotOf = (list: Array<{ label: string; href: string }>) => JSON.stringify(list.map((entry) => [entry.label, entry.href]));
+  const rowKey = (item: { id?: string; href: string; label: string }, index: number) => item.id ?? `${item.label}:${item.href}:${index}`;
+  const snapshotOf = (list: Array<{ label: string; href: string; parentId?: string | null }>) => JSON.stringify(list.map((entry) => [entry.label, entry.href, entry.parentId ?? null]));
   const [savedSnapshot, setSavedSnapshot] = useState(() => snapshotOf([...navigation.items].sort((x, y) => x.position - y.position)));
 
-  const draftChanged = items.some((item) => {
-    const draft = drafts[rowKey(item)];
+  const draftChanged = items.some((item, index) => {
+    const draft = drafts[rowKey(item, index)];
     return draft !== undefined && draft !== "" && Number(draft) !== item.position;
   });
   const dirty = removedIds.length > 0 || draftChanged || snapshotOf(items) !== savedSnapshot;
@@ -425,7 +425,7 @@ export function NavigationEditor({ navigation }: { navigation: { key: string; la
 
   const commitDraft = (index: number) => {
     const item = items[index];
-    const key = rowKey(item);
+    const key = rowKey(item, index);
     const draft = drafts[key];
     setDrafts((current) => { const copy = { ...current }; delete copy[key]; return copy; });
     if (draft === undefined || draft === "" || Number(draft) === item.position) return;
@@ -454,17 +454,31 @@ export function NavigationEditor({ navigation }: { navigation: { key: string; la
   return (
     <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-6">
       <h2 className="text-xl font-bold text-white">Navigation</h2>
-      <p className="mt-1 text-xs text-slate-400">Type a new order number, then click away or press Enter. The list re-sorts, and saving renumbers it 0, 1, 2…</p>
+      <p className="mt-1 text-xs text-slate-400">Add links, choose a top-level item to create a dropdown, and set order numbers to arrange the menu.</p>
       <div className="mt-4 space-y-3">
         {items.map((item, index) => {
-          const key = rowKey(item);
+          const key = rowKey(item, index);
           return (
-            <div key={key} className="grid gap-3 rounded-xl border border-white/10 bg-slate-950 p-3 md:grid-cols-[1fr_1fr_100px_auto]">
+            <div key={key} className="grid gap-3 rounded-xl border border-white/10 bg-slate-950 p-3 md:grid-cols-[1fr_1fr_1fr_90px_auto]">
               <div className="space-y-1">
                 <input value={item.label} onChange={(event) => { setMessage(""); setItems((current) => current.map((entry, i) => (i === index ? { ...entry, label: event.target.value } : entry))); }} className={`w-full ${inputCls}`} aria-label="Navigation label" />
                 {item.pageId ? <span className="inline-flex rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-1 text-xs text-cyan-200">Linked to page: {item.pageTitle ?? item.label}</span> : null}
               </div>
               <input value={item.href} readOnly={Boolean(item.pageId)} onChange={(event) => { setMessage(""); setItems((current) => current.map((entry, i) => (i === index ? { ...entry, href: event.target.value } : entry))); }} className={inputCls} aria-label="Navigation URL" />
+              <select
+                value={item.parentId ?? ""}
+                onChange={(event) => {
+                  setMessage("");
+                  setItems((current) => current.map((entry, i) => (i === index ? { ...entry, parentId: event.target.value || null } : entry)));
+                }}
+                className={inputCls}
+                aria-label="Dropdown parent"
+              >
+                <option value="">Top-level item</option>
+                {items.filter((candidate) => candidate.id && !candidate.parentId && candidate.id !== item.id).map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>{candidate.label || "Untitled menu item"}</option>
+                ))}
+              </select>
               <input
                 inputMode="numeric"
                 value={drafts[key] ?? String(item.position)}
@@ -482,8 +496,11 @@ export function NavigationEditor({ navigation }: { navigation: { key: string; la
                 type="button"
                 onClick={() => {
                   if (!window.confirm(`Remove "${item.label}" from the menu?`)) return;
-                  if (item.id) setRemovedIds((current) => [...current, item.id as string]);
-                  setItems((current) => current.filter((_, i) => i !== index));
+                  const removedId = item.id;
+                  if (removedId) setRemovedIds((current) => [...current, removedId]);
+                  setItems((current) => current.filter((_, i) => i !== index).map((entry) => (
+                    entry.parentId === removedId ? { ...entry, parentId: null } : entry
+                  )));
                   setMessage("Removed. Click Save navigation to apply.");
                 }}
                 className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"
@@ -494,6 +511,16 @@ export function NavigationEditor({ navigation }: { navigation: { key: string; la
           );
         })}
       </div>
+      <button
+        type="button"
+        onClick={() => {
+          setItems((current) => [...current, { id: crypto.randomUUID(), label: "New link", href: "/", position: current.length }]);
+          setMessage("New link added. Set its label and URL, then save.");
+        }}
+        className="mt-4 rounded-lg border border-cyan-400/30 px-4 py-2 text-sm font-medium text-cyan-200 transition-colors hover:bg-cyan-400/10"
+      >
+        Add menu link
+      </button>
       <button type="button" onClick={save} disabled={!dirty || saving} className="mt-5 rounded-xl bg-cyan-500 px-4 py-3 text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">{saving ? "Saving…" : "Save navigation"}</button>
       {message ? <div className="mt-3 text-sm text-cyan-200">{message}</div> : null}
     </div>

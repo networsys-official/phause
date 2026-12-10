@@ -10,7 +10,9 @@ Canonical source means editor writes and live route reads the same data source.
 | Testimonials | About `TESTIMONIALS` block via `/api/cms/testimonials` | `/about` reads the About page block | yes |
 | Footer | `Footer/FooterLink` via CMS footer editor | Public `/api/footer` reads `Footer/FooterLink` | yes |
 | Settings | `Setting` via `/api/cms/settings` | Public `/api/settings` and layout consumers read `Setting` | yes |
-| Navigation | `Navigation/NavigationItem` via `/api/cms/navigation` | Public `/api/navigation` reads `Navigation/NavigationItem` | yes |
+| Navigation | `Navigation/NavigationItem` (including `parentId` dropdown grouping) via `/api/cms/navigation` | Public `/api/navigation` reads `Navigation/NavigationItem` | yes |
+
+The Studio Navigation editor manages each menu label, URL, order, and optional top-level dropdown parent. The public layout renders this CMS hierarchy on the server and refreshes it from the same API. Startup seeding upgrades only exact, uncustomized legacy starter menus; customized menus are preserved.
 | FAQ | `Faq` via `/api/cms/faqs` | `/faq` reads published `Faq` rows | yes |
 | Docs | `Page/PageBlock` via `/api/cms/docs` and `/api/cms/pages` | `/docs` reads `Page/PageBlock` | yes |
 | Blog | `Post` plus optional `Media` via `/api/cms/blog` | `/blog` reads published `Post` rows | yes |
