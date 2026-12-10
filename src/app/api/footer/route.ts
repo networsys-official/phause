@@ -36,6 +36,12 @@ export async function PUT(request: NextRequest) {
   try {
     const payload = await request.json();
     const links = normalizeFooterLinks(payload.links ?? []);
+    const removed: Array<{ id?: string | null; pageId?: string | null; href?: string }> = Array.isArray(payload.removedIds)
+      ? payload.removedIds.filter((entry: unknown) => typeof entry === "object" && entry !== null)
+      : [];
+    const removedIds = removed.map((entry) => entry.id).filter((value): value is string => Boolean(value));
+    const removedPageIds = removed.filter((entry) => !entry.id).map((entry) => entry.pageId).filter((value): value is string => Boolean(value));
+    const removedHrefs = removed.filter((entry) => !entry.id && !entry.pageId).map((entry) => entry.href).filter((value): value is string => Boolean(value));
 
     const footer = await prisma.$transaction(async (tx) => {
       const record = await tx.footer.upsert({
@@ -55,6 +61,17 @@ export async function PUT(request: NextRequest) {
           version: 1,
         },
       });
+
+      if (removed.length > 0) {
+        await tx.footerLink.updateMany({
+          where: {
+            footerId: record.id,
+            deletedAt: null,
+            OR: [{ id: { in: removedIds } }, { pageId: { in: removedPageIds } }, { href: { in: removedHrefs } }],
+          },
+          data: { deletedAt: new Date() },
+        });
+      }
 
       await Promise.all(
         links.map(async (item) => {

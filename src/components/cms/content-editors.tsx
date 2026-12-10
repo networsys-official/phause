@@ -532,10 +532,12 @@ export function FooterEditor({ footer }: { footer: FooterRecord }) {
   const [description, setDescription] = useState(footer.description);
   const [copyright, setCopyright] = useState(footer.copyright ?? "");
   const [links, setLinks] = useState(footer.links);
+  const [removedIds, setRemovedIds] = useState<Array<{ id: string | null; pageId: string | null; href: string }>>([]);
   const [message, setMessage] = useState("");
   const save = async () => {
     try {
-      await requestJson("/api/footer", "PUT", { title, description, copyright, links });
+      await requestJson("/api/footer", "PUT", { title, description, copyright, links, removedIds });
+      setRemovedIds([]);
       setMessage("Footer saved.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Footer save failed.");
@@ -550,13 +552,36 @@ export function FooterEditor({ footer }: { footer: FooterRecord }) {
         <input value={copyright} onChange={(event) => setCopyright(event.target.value)} className="rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white" aria-label="Footer copyright" />
         <div className="space-y-3">
           {links.map((link, index) => (
-            <div key={link.id ?? `${link.href}-${index}`} className="grid gap-3 rounded-xl border border-white/10 bg-slate-950 p-3 md:grid-cols-[1fr_1fr_100px]">
+            <div key={link.id ?? `${link.href}-${index}`} className="grid gap-3 rounded-xl border border-white/10 bg-slate-950 p-3 md:grid-cols-[1fr_1fr_100px_auto]">
               <div className="space-y-1">
                 <input value={link.label} onChange={(event) => setLinks((current) => current.map((entry, entryIndex) => entryIndex === index ? { ...entry, label: event.target.value } : entry))} className="w-full rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-white" aria-label="Footer label" />
                 {link.pageId ? <span className="inline-flex rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-1 text-xs text-cyan-200">Linked to page: {link.pageTitle ?? link.label}</span> : null}
               </div>
               <input value={link.href} readOnly={Boolean(link.pageId)} onChange={(event) => setLinks((current) => current.map((entry, entryIndex) => entryIndex === index ? { ...entry, href: event.target.value } : entry))} className="rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-white" aria-label="Footer URL" />
               <input type="number" value={link.position} onChange={(event) => setLinks((current) => current.map((entry, entryIndex) => entryIndex === index ? { ...entry, position: Number(event.target.value) } : entry))} className="rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-white" aria-label="Footer order" />
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!window.confirm(`Remove "${link.label}" from the footer?`)) return;
+                  const next = links.filter((_, entryIndex) => entryIndex !== index);
+                  try {
+                    await requestJson("/api/footer", "PUT", {
+                      title,
+                      description,
+                      copyright,
+                      links: next,
+                      removedIds: [{ id: link.id ?? null, pageId: link.pageId ?? null, href: link.href }],
+                    });
+                    setLinks(next);
+                    setMessage(`Removed "${link.label}".`);
+                  } catch (error) {
+                    window.alert(error instanceof Error ? error.message : "Remove failed. Nothing was deleted.");
+                  }
+                }}
+                className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"
+              >
+                Remove
+              </button>
             </div>
           ))}
         </div>
