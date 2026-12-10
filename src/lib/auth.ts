@@ -1,4 +1,5 @@
 const TOKEN_KEY = "phauseAuthToken";
+const REFRESH_TOKEN_KEY = "phauseAuthRefreshToken";
 
 export const AUTH_CHANGE_EVENT = "phause-auth-change";
 
@@ -17,6 +18,30 @@ export function storeToken(token: string): void {
         window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
     } catch (error) {
         console.error("Failed to store authentication token:", error);
+    }
+}
+
+export function storeRefreshToken(token: string): void {
+    if (typeof window === "undefined" || !token) return;
+
+    try {
+        localStorage.setItem(REFRESH_TOKEN_KEY, token);
+        sessionStorage.setItem(REFRESH_TOKEN_KEY, token);
+    } catch (error) {
+        console.error("Failed to store authentication refresh token:", error);
+    }
+}
+
+export function getRefreshToken(): string | null {
+    if (typeof window === "undefined") return null;
+
+    try {
+        return (
+            localStorage.getItem(REFRESH_TOKEN_KEY) ||
+            sessionStorage.getItem(REFRESH_TOKEN_KEY)
+        );
+    } catch {
+        return null;
     }
 }
 
@@ -44,7 +69,7 @@ export function getToken(): string | null {
 export function clearToken(): void {
     if (typeof window === "undefined") return;
 
-    const storageKeys = [TOKEN_KEY, "access_token", "refresh_token", "user"];
+    const storageKeys = [TOKEN_KEY, REFRESH_TOKEN_KEY, "access_token", "refresh_token", "user"];
     for (const storageName of ["localStorage", "sessionStorage"] as const) {
         try {
             const storage = window[storageName];

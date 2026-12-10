@@ -28,7 +28,7 @@ export async function logoutUser(): Promise<void> {
 
   try {
     if (token) {
-      const response = await fetch("/api/auth/logout", {
+      const response = await fetch("/api/shared-auth/logout", {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",

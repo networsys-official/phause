@@ -62,7 +62,7 @@ describe("auth logout", () => {
 
     await logoutUser();
 
-    expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith("/api/shared-auth/logout", expect.objectContaining({
       method: "POST",
       headers: { Authorization: "Bearer access-token" },
     }));

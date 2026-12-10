@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail, X } from "lucide-react";
 import { login } from "@/services/auth.service";
-import { storeToken } from "@/lib/auth";
+import { storeRefreshToken, storeToken } from "@/lib/auth";
 import ForgotPasswordForm from "@/components/auth/ForgotPasswordForm";
 
 // const DASHBOARD_URL = "https://phause.webandappdevelopmenttech.com/auth/sso";
@@ -128,6 +128,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         // IMPORTANT:
 // Save the session on the Phause website.
 storeToken(token);
+if (refreshToken) storeRefreshToken(refreshToken);
 
 // Prepare the existing dashboard SSO redirect.
 const dashboardUrl = new URL(DASHBOARD_URL);

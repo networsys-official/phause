@@ -1,7 +1,14 @@
 "use client";
 
 import { useState, useEffect, useSyncExternalStore } from "react";
-import { getToken, AUTH_CHANGE_EVENT } from "@/lib/auth";
+import {
+  getRefreshToken,
+  getToken,
+  clearToken,
+  storeRefreshToken,
+  storeToken,
+  AUTH_CHANGE_EVENT,
+} from "@/lib/auth";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
@@ -63,6 +70,81 @@ export default function Navbar({
     window.addEventListener("scroll", fn);
     return () => window.removeEventListener("scroll", fn);
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const accessToken = params.get("access_token");
+    if (!accessToken) return;
+
+    const refreshToken = params.get("refresh_token");
+    storeToken(accessToken);
+    if (refreshToken) storeRefreshToken(refreshToken);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${window.location.search}`,
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+
+    let active = true;
+    let checking = false;
+    const checkSession = async () => {
+      const token = getToken();
+      if (!active || checking || !token) return;
+      checking = true;
+      try {
+        const response = await fetch("/api/shared-auth/session", {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        const session = await response.json().catch(() => null);
+        if (response.status === 401 || (response.ok && session?.valid !== true)) {
+          clearToken();
+        } else if (!response.ok) {
+          console.error(`Session check failed with HTTP ${response.status}.`);
+        }
+      } catch (error) {
+        console.error("Could not verify the website login session.", error);
+      } finally {
+        checking = false;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") void checkSession();
+    };
+
+    void checkSession();
+    const timer = window.setInterval(() => void checkSession(), 10_000);
+    window.addEventListener("focus", checkSession);
+    window.addEventListener("pageshow", checkSession);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", checkSession);
+      window.removeEventListener("pageshow", checkSession);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [isLoggedIn]);
+
+  const handleWorkplace = () => {
+    const token = getToken();
+    if (!token) {
+      setLoginOpen(true);
+      return;
+    }
+
+    const dashboardUrl = new URL("https://phause-sumit.vercel.app/auth/sso");
+    const handoff = new URLSearchParams({ access_token: token });
+    const refreshToken = getRefreshToken();
+    if (refreshToken) handoff.set("refresh_token", refreshToken);
+    dashboardUrl.hash = handoff.toString();
+    window.location.assign(dashboardUrl.toString());
+  };
 
   useEffect(() => {
     const loadNavigation = async () => {
@@ -200,7 +282,7 @@ export default function Navbar({
               <>
                 <button
                   type="button"
-                  onClick={() => window.location.assign("https://phause-sumit.vercel.app")}
+                  onClick={handleWorkplace}
                   className="rounded-full border border-phause-cyan/40 px-5 py-2.5 text-sm font-semibold text-phause-cyan transition-all duration-300 hover:bg-phause-cyan/10 hover:shadow-[0_0_20px_rgba(0,216,201,0.35)]"
                 >
                   Go to Workplace
@@ -307,16 +389,28 @@ export default function Navbar({
                   );
                 })}
                 {isLoggedIn ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      void logoutUser();
-                    }}
-                    className="w-full rounded-full border border-phause-cyan/40 px-4 py-2.5 text-center font-semibold text-phause-cyan"
-                  >
-                    Logout
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        handleWorkplace();
+                      }}
+                      className="w-full rounded-full border border-phause-cyan/40 px-4 py-2.5 text-center font-semibold text-phause-cyan"
+                    >
+                      Go to Workplace
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        void logoutUser();
+                      }}
+                      className="w-full rounded-full border border-phause-cyan/40 px-4 py-2.5 text-center font-semibold text-phause-cyan"
+                    >
+                      Logout
+                    </button>
+                  </>
                 ) : (
                   <div className="flex gap-4 border-t border-phause-border pt-3">
                     <button
