@@ -20,7 +20,6 @@ function isValidHref(href: string) {
     /^tel:\S+$/i.test(href)
   );
 }
-
 export async function GET() {
   const navigation = await getNavigationConfig();
   return NextResponse.json({ success: true, navigation });
@@ -122,5 +121,3 @@ export async function PUT(request: NextRequest) {
     return fail("Navigation update failed.", 500);
   }
 }
-
-export const revalidate = 60;

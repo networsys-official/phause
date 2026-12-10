@@ -69,3 +69,26 @@ export async function requestPasswordReset(email: string) {
 
   return result;
 }
+
+export async function resetPassword(token: string, newPassword: string) {
+  const response = await fetch("/api/auth/reset-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, newPassword }),
+    cache: "no-store",
+  });
+
+  const result = await response.json().catch(() => null);
+  const message = result?.message || result?.error;
+  const errorMessage = Array.isArray(message)
+    ? message.join(" ")
+    : typeof message === "string"
+      ? message
+      : "We couldn't reset your password. Please try again.";
+
+  if (!response.ok || result?.success === false || result?.error) {
+    throw new Error(errorMessage);
+  }
+
+  return result;
+}
