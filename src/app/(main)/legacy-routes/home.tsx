@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useCallback } from "react";
 import { getBlockProp } from "@/features/cms/page-builder";
+import RegistrationModal from "@/components/registration/RegistrationModal";
 
 export function createFallbackItemTitle(prefix: string, index: number) {
   return `${prefix} ${index + 1}`;
@@ -193,7 +194,7 @@ function SectionHeading({
 
 /* ══════════════════ HERO ══════════════════ */
 function Hero({
-  eyebrow, title, description, ctaPrimary, ctaSecondary, ctaPrimaryHref, ctaSecondaryHref, stats,
+  eyebrow, title, description, ctaPrimary, ctaSecondary, ctaPrimaryHref, ctaSecondaryHref, stats, onPrimaryClick,
 }: {
   eyebrow: string;
   title: string;
@@ -203,6 +204,7 @@ function Hero({
   ctaPrimaryHref: string;
   ctaSecondaryHref: string;
   stats: Array<{ icon: typeof Shield; val: string; label: string }>;
+  onPrimaryClick: () => void;
 }) {
   const { scrollY } = useScroll();
   const y1 = useTransform(scrollY, [0, 500], [0, 120]);
@@ -264,17 +266,32 @@ function Hero({
           transition={{ duration: 0.8, delay: 0.6 }}
           className="flex flex-wrap items-center justify-center gap-5"
         >
-          <motion.a
-            href={ctaPrimaryHref}
-            whileHover={{ scale: 1.06 }}
-            whileTap={{ scale: 0.95 }}
-            className="group relative px-8 py-4 rounded-full bg-gradient-to-r from-phause-cyan to-phause-teal text-phause-dark font-bold text-base overflow-hidden shadow-[0_0_40px_rgba(0,216,201,0.4)]"
-          >
-            <span className="flex items-center gap-2">
-              {ctaPrimary}
-              <ArrowRight className="w-5 h-5 transition-transform duration-300 group-hover:translate-x-1.5" />
-            </span>
-          </motion.a>
+          {ctaPrimaryHref ? (
+            <motion.a
+              href={ctaPrimaryHref}
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.95 }}
+              className="group relative px-8 py-4 rounded-full bg-gradient-to-r from-phause-cyan to-phause-teal text-phause-dark font-bold text-base overflow-hidden shadow-[0_0_40px_rgba(0,216,201,0.4)]"
+            >
+              <span className="flex items-center gap-2">
+                {ctaPrimary}
+                <ArrowRight className="w-5 h-5 transition-transform duration-300 group-hover:translate-x-1.5" />
+              </span>
+            </motion.a>
+          ) : (
+            <motion.button
+              type="button"
+              onClick={onPrimaryClick}
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.95 }}
+              className="group relative px-8 py-4 rounded-full bg-gradient-to-r from-phause-cyan to-phause-teal text-phause-dark font-bold text-base overflow-hidden shadow-[0_0_40px_rgba(0,216,201,0.4)]"
+            >
+              <span className="flex items-center gap-2">
+                {ctaPrimary}
+                <ArrowRight className="w-5 h-5 transition-transform duration-300 group-hover:translate-x-1.5" />
+              </span>
+            </motion.button>
+          )}
           <motion.a
             href={ctaSecondaryHref}
             whileHover={{ scale: 1.06 }}
@@ -838,6 +855,7 @@ function CTABanner({
 export default function Home() {
   const [page, setPage] = useState<Record<string, unknown> | null>(null);
   const [cmsFaqs, setCmsFaqs] = useState<Array<{ q: string; a: string }>>([]);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
 
   const loadPage = useCallback(() => {
     fetch("/api/pages?slug=home", { cache: "no-store" })
@@ -1066,7 +1084,7 @@ export default function Home() {
 
   return (
     <>
-      <Hero {...hero} />
+      <Hero {...hero} onPrimaryClick={() => setRegistrationOpen(true)} />
       <About
         tag={getBlockProp(heroBlock, "eyebrow", defaults.about.tag)}
         title={aboutTitle}
@@ -1090,6 +1108,8 @@ export default function Home() {
         buttonLink={getBlockProp(faqBlock, "buttonLink", "/faq")}
       />
       <CTABanner title={ctaBannerTitle} description={ctaBannerDescription} cta={ctaBannerCta} />
+
+      <RegistrationModal open={registrationOpen} onClose={() => setRegistrationOpen(false)} />
     </>
   );
 }
