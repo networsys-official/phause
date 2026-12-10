@@ -27,7 +27,7 @@ describe("reset password route", () => {
       "https://phishingsimulation.webandappdevelopmenttech.com/api/auth/reset-password",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ token: "secure-token", newPassword: "NewStrongP@ssw0rd" }),
+        body: JSON.stringify({ token: "secure-token", password: "NewStrongP@ssw0rd" }),
         cache: "no-store",
       }),
     );
