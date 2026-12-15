@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import NextImage from "next/image";
+import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
   Award,
   Check,
   CheckCircle2,
-  ChevronRight,
   CircleHelp,
   Clock3,
   Download,
@@ -19,6 +20,8 @@ import {
 } from "lucide-react";
 import type { TrainingCourse } from "@/features/training/training-mock-data";
 import "./course-player.css";
+import Logo from "../../../public/logo/phause-logo.png";
+
 
 type Phase = "video" | "question" | "result" | "certificate" | "failed";
 
@@ -110,17 +113,16 @@ export function CoursePlayer({ course }: CoursePlayerProps) {
 
       <header className="training-topbar">
         <a className="training-brand" href="/" aria-label="Phause home">
-          <span className="training-brand__mark"><ShieldCheck size={20} /></span>
-          <span>phause<span className="training-brand__dot">.</span></span>
+          <NextImage src={Logo} alt="Phause Logo" width={600} height={200} className="h-20 w-auto" />
         </a>
         <div className="training-topbar__center">
           <span className="training-live-dot" />
           <span>SECURITY AWARENESS ACADEMY</span>
         </div>
-        <a className="training-exit" href="/training">
-          <X size={16} />
-          <span>Exit course</span>
-        </a>
+        <Link className="training-exit" href="/training">
+  <X size={16} />
+  <span>Exit course</span>
+</Link>
       </header>
 
       <section className="training-progress-wrap">
