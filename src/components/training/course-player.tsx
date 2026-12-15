@@ -112,9 +112,9 @@ export function CoursePlayer({ course }: CoursePlayerProps) {
       <div className="training-orb training-orb--two" />
 
       <header className="training-topbar">
-        <a className="training-brand" href="/" aria-label="Phause home">
+        <Link className="training-brand" href="/" aria-label="Phause home">
           <NextImage src={Logo} alt="Phause Logo" width={600} height={200} className="h-20 w-auto" />
-        </a>
+        </Link>
         <div className="training-topbar__center">
           <span className="training-live-dot" />
           <span>SECURITY AWARENESS ACADEMY</span>
