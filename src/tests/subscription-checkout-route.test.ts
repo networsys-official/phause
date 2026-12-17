@@ -55,9 +55,16 @@ describe("subscription checkout route", () => {
 
   it("returns the upstream success body", async () => {
     process.env.NEXT_PUBLIC_PLANS_API_URL = "https://admin.example/api/plans";
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ checkoutUrl: "https://pay.example/session" }), { status: 201 })));
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ checkoutUrl: "https://pay.example/session" }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
     const response = await POST(checkoutRequest({ planId: "plan-1", provider: "razorpay" }, "Bearer test-token"));
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({ checkoutUrl: "https://pay.example/session" });
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({
+      planId: "plan-1",
+      provider: "razorpay",
+      successUrl: "https://phause.webandappdevelopmenttech.com/billing/checkout?checkout=success",
+      cancelUrl: "https://phause.webandappdevelopmenttech.com/billing/checkout?checkout=failed",
+    }));
   });
 });

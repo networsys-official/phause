@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 const ALLOWED_PROVIDERS = ["stripe", "razorpay", "paypal"] as const;
 type PaymentProvider = (typeof ALLOWED_PROVIDERS)[number];
 
+const PAYMENT_SITE_URL = "https://phause.webandappdevelopmenttech.com";
+
 interface CheckoutRequest {
     planId?: string;
     provider?: PaymentProvider;
@@ -59,7 +61,12 @@ export async function POST(request: Request) {
                 "Content-Type": "application/json",
                 Authorization: authorization,
             },
-            body: JSON.stringify({ planId: payload.planId, provider: payload.provider }),
+            body: JSON.stringify({
+                planId: payload.planId,
+                provider: payload.provider,
+                successUrl: `${PAYMENT_SITE_URL}/billing/checkout?checkout=success`,
+                cancelUrl: `${PAYMENT_SITE_URL}/billing/checkout?checkout=failed`,
+            }),
             cache: "no-store",
         });
 
