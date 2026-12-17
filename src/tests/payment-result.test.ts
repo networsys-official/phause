@@ -2,17 +2,16 @@ import { createElement } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { routerMock } = vi.hoisted(() => ({ routerMock: { replace: vi.fn() } }));
-
-vi.mock("next/navigation", () => ({ useRouter: () => routerMock }));
-
 import BillingCheckoutPage from "@/app/billing/checkout/page";
-import PaymentResult from "@/components/subscription/PaymentResult";
+import PaymentResult, { PAYMENT_REDIRECT_URL } from "@/components/subscription/PaymentResult";
 
 describe("payment result page", () => {
+  const locationReplace = vi.fn();
+
   afterEach(() => {
     vi.useRealTimers();
-    routerMock.replace.mockReset();
+    vi.unstubAllGlobals();
+    locationReplace.mockReset();
   });
 
   it("uses the checkout callback status without forwarding payment tokens to the client", async () => {
@@ -32,6 +31,7 @@ describe("payment result page", () => {
   });
 
   it("shows a success confirmation and redirects home after five seconds", async () => {
+    vi.stubGlobal("location", { replace: locationReplace });
     vi.useFakeTimers();
     render(createElement(PaymentResult, { successful: true }));
 
@@ -41,11 +41,12 @@ describe("payment result page", () => {
       vi.advanceTimersByTime(5000);
     });
 
-    expect(routerMock.replace).toHaveBeenCalledOnce();
-    expect(routerMock.replace).toHaveBeenCalledWith("/");
+    expect(locationReplace).toHaveBeenCalledOnce();
+    expect(locationReplace).toHaveBeenCalledWith(PAYMENT_REDIRECT_URL);
   });
 
   it("shows a red failure result and redirects home after five seconds", async () => {
+    vi.stubGlobal("location", { replace: locationReplace });
     vi.useFakeTimers();
     render(createElement(PaymentResult, { successful: false }));
 
@@ -56,7 +57,7 @@ describe("payment result page", () => {
       vi.advanceTimersByTime(5000);
     });
 
-    expect(routerMock.replace).toHaveBeenCalledOnce();
-    expect(routerMock.replace).toHaveBeenCalledWith("/");
+    expect(locationReplace).toHaveBeenCalledOnce();
+    expect(locationReplace).toHaveBeenCalledWith(PAYMENT_REDIRECT_URL);
   });
 });

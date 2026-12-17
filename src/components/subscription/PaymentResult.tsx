@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { CircleX } from "lucide-react";
+
+export const PAYMENT_REDIRECT_URL = "https://phause.webandappdevelopmenttech.com";
 
 function SuccessMark() {
   return (
@@ -42,7 +43,6 @@ function SuccessMark() {
 }
 
 export default function PaymentResult({ successful }: { successful: boolean }) {
-  const router = useRouter();
   const [secondsLeft, setSecondsLeft] = useState(5);
 
   useEffect(() => {
@@ -50,14 +50,14 @@ export default function PaymentResult({ successful }: { successful: boolean }) {
       setSecondsLeft((seconds) => Math.max(0, seconds - 1));
     }, 1000);
     const redirectId = window.setTimeout(() => {
-      router.replace("/");
+      window.location.replace(PAYMENT_REDIRECT_URL);
     }, 5000);
 
     return () => {
       window.clearInterval(countdownId);
       window.clearTimeout(redirectId);
     };
-  }, [router]);
+  }, []);
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#02070c] px-4 py-10 text-white">
