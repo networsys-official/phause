@@ -22,6 +22,17 @@ import {
 } from "lucide-react";
 import { createOrganization, verifyEmail } from "@/services/organization.service";
 import { registrationStore } from "@/store/registration.store";
+import { login } from "@/services/auth.service";
+import { storeRefreshToken, storeToken } from "@/lib/auth";
+import { extractAuthToken, extractRefreshToken } from "@/lib/auth-session";
+import {
+  createTenantSsoUrl,
+  extractTenantDetails,
+  getTenantPreviewUrl,
+  isValidTenantSubdomain,
+  normalizeTenantSubdomain,
+  sanitizeTenantSubdomainInput,
+} from "@/lib/tenant-domain";
 
 const regions = [
   "North America",
@@ -36,6 +47,7 @@ const regions = [
 type RegistrationForm = {
   fullName: string;
   organisationName: string;
+  subdomain: string;
   email: string;
   password: string;
   region: string;
@@ -47,6 +59,7 @@ type FormErrors = Partial<Record<keyof RegistrationForm, string>>;
 const initialForm: RegistrationForm = {
   fullName: "",
   organisationName: "",
+  subdomain: "",
   email: "",
   password: "",
   region: "",
@@ -256,6 +269,8 @@ export default function RegisterPage() {
   >("idle");
   const [otp, setOtp] = useState("");
   const [serverMessage, setServerMessage] = useState("");
+  const [registrationResult, setRegistrationResult] = useState<unknown>(null);
+  const [workspaceSsoUrl, setWorkspaceSsoUrl] = useState("");
 
   const updateField = <K extends keyof RegistrationForm>(
     field: K,
@@ -285,6 +300,14 @@ export default function RegisterPage() {
 
     if (!form.organisationName.trim()) {
       nextErrors.organisationName = "Please enter your organisation name.";
+    }
+
+    if (
+      form.subdomain.trim() &&
+      !isValidTenantSubdomain(form.subdomain)
+    ) {
+      nextErrors.subdomain =
+        "Use 1-63 lowercase letters, numbers or hyphens; do not start or end with a hyphen or use a reserved name.";
     }
 
     if (!form.email.trim()) {
@@ -340,14 +363,16 @@ export default function RegisterPage() {
         Other: "XX",
       };
 
-      await createOrganization({
+      const result = await createOrganization({
         fullName: form.fullName.trim(),
         organizationName: form.organisationName.trim(),
         email: form.email.trim(),
         password: form.password,
         region: regionCodes[form.region] ?? "XX",
         termsAccepted: form.termsAccepted,
+        subdomain: form.subdomain.trim() || undefined,
       });
+      setRegistrationResult(result);
 
       registrationStore.save({
         fullName: form.fullName.trim(),
@@ -380,9 +405,48 @@ export default function RegisterPage() {
     setStatus("verifying");
     setServerMessage("");
     try {
-      await verifyEmail(form.email.trim(), otp);
+      const verificationResult = await verifyEmail(form.email.trim(), otp);
+      let token = extractAuthToken(verificationResult);
+      let refreshToken = extractRefreshToken(verificationResult);
+
+      if (!token) {
+        const loginResult = await login({
+          email: form.email.trim(),
+          password: form.password,
+        });
+        token = extractAuthToken(loginResult);
+        refreshToken = extractRefreshToken(loginResult);
+      }
+
+      if (!token) {
+        throw new Error(
+          "Your email was verified, but the login service did not return an access token.",
+        );
+      }
+
+      storeToken(token);
+      if (refreshToken) storeRefreshToken(refreshToken);
+
+      const tenantDetails =
+        extractTenantDetails(verificationResult) ??
+        extractTenantDetails(registrationResult);
+      const requestedSubdomain =
+        tenantDetails?.subdomain ??
+        (form.subdomain.trim() ||
+          normalizeTenantSubdomain(form.organisationName));
+      const dashboardUrl = createTenantSsoUrl(
+        tenantDetails?.tenantUrl,
+        requestedSubdomain,
+      );
+      const handoff = new URLSearchParams({ access_token: token });
+      if (refreshToken) handoff.set("refresh_token", refreshToken);
+      dashboardUrl.hash = handoff.toString();
+      const redirectUrl = dashboardUrl.toString();
+
+      setWorkspaceSsoUrl(redirectUrl);
       submittingRef.current = false;
       setStatus("success");
+      window.setTimeout(() => window.location.assign(redirectUrl), 900);
     } catch (error) {
       submittingRef.current = false;
       setStatus("otp");
@@ -531,12 +595,12 @@ export default function RegisterPage() {
                     </p>
 
                     <motion.a
-                      href="/auth/login"
+                      href={workspaceSsoUrl || "/auth/login"}
                       whileHover={{ scale: 1.03 }}
                       whileTap={{ scale: 0.98 }}
                       className="mt-8 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-phause-cyan to-phause-teal px-7 py-4 font-bold text-phause-dark shadow-[0_0_30px_rgba(0,216,201,0.15)]"
                     >
-                      Continue to dashboard
+                      Continue to your workspace
                       <ArrowRight className="h-4 w-4" />
                     </motion.a>
                   </motion.div>
@@ -701,6 +765,73 @@ export default function RegisterPage() {
                             >
                               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                               {errors.organisationName}
+                            </motion.p>
+                          )}
+                        </AnimatePresence>
+                      </motion.div>
+
+                      <motion.div
+                        variants={fieldVariants}
+                        initial="hidden"
+                        animate="visible"
+                        transition={{ delay: 0.18, duration: 0.45 }}
+                      >
+                        <label
+                          htmlFor="subdomain"
+                          className="mb-2.5 block text-xs font-bold uppercase tracking-[0.12em] text-slate-300"
+                        >
+                          Workspace address{" "}
+                          <span className="font-normal normal-case tracking-normal text-slate-500">
+                            (optional)
+                          </span>
+                        </label>
+
+                        <div className="group relative">
+                          <Globe2 className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-phause-cyan" />
+                          <input
+                            id="subdomain"
+                            name="subdomain"
+                            type="text"
+                            autoComplete="off"
+                            maxLength={63}
+                            placeholder={normalizeTenantSubdomain(
+                              form.organisationName || "your-organization",
+                            )}
+                            value={form.subdomain}
+                            onChange={(event) =>
+                              updateField(
+                                "subdomain",
+                                sanitizeTenantSubdomainInput(event.target.value),
+                              )
+                            }
+                            aria-invalid={Boolean(errors.subdomain)}
+                            aria-describedby={
+                              errors.subdomain ? "subdomain-error" : undefined
+                            }
+                            className={getInputClass("subdomain")}
+                          />
+                        </div>
+                        <p className="mt-2 break-all text-xs text-slate-500">
+                          Your workspace URL:{" "}
+                          <span className="text-phause-cyan">
+                            {getTenantPreviewUrl(
+                              form.organisationName || "your-organization",
+                              form.subdomain,
+                            )}
+                          </span>
+                        </p>
+                        <AnimatePresence>
+                          {errors.subdomain && (
+                            <motion.p
+                              id="subdomain-error"
+                              role="alert"
+                              initial={{ opacity: 0, y: -5 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0 }}
+                              className="mt-2 flex items-center gap-1.5 text-xs text-red-400"
+                            >
+                              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                              {errors.subdomain}
                             </motion.p>
                           )}
                         </AnimatePresence>

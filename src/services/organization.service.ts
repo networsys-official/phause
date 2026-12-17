@@ -5,6 +5,7 @@ export type CreateOrganizationInput = {
   password: string;
   region: string;
   termsAccepted: boolean;
+  subdomain?: string;
 };
 
 async function parseResponse(response: Response, fallback: string) {

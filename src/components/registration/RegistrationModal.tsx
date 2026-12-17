@@ -41,6 +41,15 @@ import {
 import { login } from "@/services/auth.service";
 import { storeToken } from "@/lib/auth";
 import { registrationStore } from "@/store/registration.store";
+import { extractAuthToken, extractRefreshToken } from "@/lib/auth-session";
+import {
+  createTenantSsoUrl,
+  extractTenantDetails,
+  getTenantPreviewUrl,
+  isValidTenantSubdomain,
+  normalizeTenantSubdomain,
+  sanitizeTenantSubdomainInput,
+} from "@/lib/tenant-domain";
 
 const regions = [
   "North America",
@@ -52,9 +61,6 @@ const regions = [
   "Other",
 ];
 
-const DASHBOARD_URL =
-  "https://phause-sumit.vercel.app/auth/sso";
-
 const RESEND_DELAY = 60;
 
 type Props = {
@@ -65,6 +71,7 @@ type Props = {
 const initialForm = {
   fullName: "",
   organisationName: "",
+  subdomain: "",
   email: "",
   password: "",
   region: "",
@@ -87,74 +94,6 @@ function sanitizeOrganisationName(value: string) {
   return value
     .replace(/[^\p{L}\p{M}\p{N} ]/gu, "")
     .replace(/ {2,}/g, " ");
-}
-
-function extractAuthToken(value: unknown): string | null {
-  if (!value || typeof value !== "object") {
-    return null;
-  }
-
-  const record = value as Record<string, unknown>;
-
-  const token =
-    record.token ??
-    record.accessToken ??
-    record.access_token ??
-    record.jwt ??
-    record.bearerToken;
-
-  if (typeof token === "string" && token.trim()) {
-    return token;
-  }
-
-  for (const key of [
-    "data",
-    "result",
-    "user",
-    "auth",
-    "session",
-    "tokens",
-  ]) {
-    const nestedToken = extractAuthToken(record[key]);
-
-    if (nestedToken) {
-      return nestedToken;
-    }
-  }
-
-  return null;
-}
-
-function extractRefreshToken(value: unknown): string | null {
-  if (!value || typeof value !== "object") {
-    return null;
-  }
-
-  const record = value as Record<string, unknown>;
-
-  const token =
-    record.refreshToken ??
-    record.refresh_token;
-
-  if (typeof token === "string" && token.trim()) {
-    return token;
-  }
-
-  for (const key of [
-    "data",
-    "result",
-    "auth",
-    "session",
-    "tokens",
-  ]) {
-    const nestedToken = extractRefreshToken(record[key]);
-
-    if (nestedToken) {
-      return nestedToken;
-    }
-  }
-
-  return null;
 }
 
 function formatCountdown(seconds: number) {
@@ -187,6 +126,7 @@ export default function RegistrationModal({
 
   const [otp, setOtp] = useState("");
   const [serverError, setServerError] = useState("");
+  const [registrationResult, setRegistrationResult] = useState<unknown>(null);
 
   const [resendSeconds, setResendSeconds] = useState(0);
   const [resendExpiry, setResendExpiry] = useState<number | null>(
@@ -332,6 +272,14 @@ export default function RegistrationModal({
     }
 
     if (
+      form.subdomain.trim() &&
+      !isValidTenantSubdomain(form.subdomain)
+    ) {
+      nextErrors.subdomain =
+        "Use 1-63 lowercase letters, numbers or hyphens; do not start or end with a hyphen or use a reserved name.";
+    }
+
+    if (
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
     ) {
       nextErrors.email = "Enter a valid work email.";
@@ -380,6 +328,7 @@ export default function RegistrationModal({
 
     setStatus("submitting");
     setServerError("");
+    setRegistrationResult(null);
 
     try {
       const regionCodes: Record<string, string> = {
@@ -392,14 +341,16 @@ export default function RegistrationModal({
         Other: "XX",
       };
 
-      await createOrganization({
+      const result = await createOrganization({
         fullName: form.fullName.trim(),
         organizationName: form.organisationName.trim(),
         email: form.email.trim(),
         password: form.password,
         region: regionCodes[form.region] ?? "XX",
         termsAccepted: form.termsAccepted,
+        subdomain: form.subdomain.trim() || undefined,
       });
+      setRegistrationResult(result);
 
       registrationStore.save({
         fullName: form.fullName.trim(),
@@ -522,7 +473,17 @@ const handleResendOtp = async () => {
       storeToken(token);
 
       // Step 5: Prepare dashboard SSO handoff.
-      const dashboardUrl = new URL(DASHBOARD_URL);
+      const tenantDetails =
+        extractTenantDetails(verificationResult) ??
+        extractTenantDetails(registrationResult);
+      const requestedSubdomain =
+        tenantDetails?.subdomain ??
+        (form.subdomain.trim() ||
+          normalizeTenantSubdomain(form.organisationName));
+      const dashboardUrl = createTenantSsoUrl(
+        tenantDetails?.tenantUrl,
+        requestedSubdomain,
+      );
 
       const handoff = new URLSearchParams({
         access_token: token,
@@ -905,6 +866,54 @@ const handleResendOtp = async () => {
                         "Organisation",
                         "Organisation name",
                         <Building2 className="h-[18px] w-[18px]" />
+                      )}
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="modal-subdomain"
+                        className="mb-2 block text-xs font-semibold text-slate-300"
+                      >
+                        Workspace address{" "}
+                        <span className="font-normal text-slate-500">
+                          (optional)
+                        </span>
+                      </label>
+                      <div className="relative">
+                        <Globe2 className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-500" />
+                        <input
+                          id="modal-subdomain"
+                          name="subdomain"
+                          type="text"
+                          value={form.subdomain}
+                          onChange={(event) =>
+                            updateField(
+                              "subdomain",
+                              sanitizeTenantSubdomainInput(event.target.value),
+                            )
+                          }
+                          placeholder={normalizeTenantSubdomain(
+                            form.organisationName || "your-organization",
+                          )}
+                          autoComplete="off"
+                          maxLength={63}
+                          aria-invalid={Boolean(errors.subdomain)}
+                          className={`${inputClass("subdomain")} pl-12`}
+                        />
+                      </div>
+                      <p className="mt-2 break-all text-xs text-slate-500">
+                        Your workspace URL:{" "}
+                        <span className="text-phause-cyan">
+                          {getTenantPreviewUrl(
+                            form.organisationName || "your-organization",
+                            form.subdomain,
+                          )}
+                        </span>
+                      </p>
+                      {errors.subdomain && (
+                        <p role="alert" className="mt-1.5 text-xs text-red-400">
+                          {errors.subdomain}
+                        </p>
                       )}
                     </div>
 
