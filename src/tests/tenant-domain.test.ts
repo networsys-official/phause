@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createTenantSsoUrl,
   extractTenantDetails,
+  getTenantBaseUrl,
   getTenantPreviewUrl,
   isValidTenantSubdomain,
   normalizeTenantSubdomain,
@@ -25,6 +26,13 @@ describe("tenant workspace domains", () => {
 
     expect(previewUrl.hostname).toContain("technokraft.");
     expect(ssoUrl.origin).toBe(previewUrl.origin);
+    expect(ssoUrl.pathname).toBe("/auth/sso");
+  });
+
+  it("uses the main domain when no tenant subdomain is selected", () => {
+    const ssoUrl = createTenantSsoUrl();
+
+    expect(ssoUrl.origin).toBe(getTenantBaseUrl().origin);
     expect(ssoUrl.pathname).toBe("/auth/sso");
   });
 

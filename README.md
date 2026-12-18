@@ -49,13 +49,15 @@ This repository uses only the root `.env` file. Do not create `.env.local`, `.en
 
 ## Organization tenant subdomains
 
-Organization registration lets each workspace choose a subdomain and previews its
-workspace URL. Set `NEXT_PUBLIC_TENANT_BASE_DOMAIN` to the frontend base domain
-(for example, `phause.webandappdevelopmenttech.com`) in the root `.env` and Vercel
-project environment. Configure the backend's `TENANT_BASE_DOMAIN` to the same
-domain. Use a custom domain whose DNS you control, add its wildcard (for example,
+Organization registration lets a user optionally choose a tenant subdomain. If
+they enter one, signup redirects to that workspace URL. If they leave the field
+blank, they stay on the main Phause domain; the backend may still generate an
+organization-name subdomain internally. Set `NEXT_PUBLIC_TENANT_BASE_DOMAIN` to the
+main frontend domain (for example, `phause.webandappdevelopmenttech.com`) in the
+root `.env` and Vercel project environment. Configure the backend's
+`TENANT_BASE_DOMAIN` to the same domain. To use tenant subdomains, use a custom
+domain whose DNS you control, add its wildcard (for example,
 `*.phause.webandappdevelopmenttech.com`) to the Vercel project, then add the DNS
 records Vercel requests. Do not assume the auto-generated `*.vercel.app` project
-address supports wildcard domains. Leave the registration field blank to use a
-subdomain generated from the organization name.
+address supports wildcard domains.
 

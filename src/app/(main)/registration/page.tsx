@@ -430,12 +430,9 @@ export default function RegisterPage() {
       const tenantDetails =
         extractTenantDetails(verificationResult) ??
         extractTenantDetails(registrationResult);
-      const requestedSubdomain =
-        tenantDetails?.subdomain ??
-        (form.subdomain.trim() ||
-          normalizeTenantSubdomain(form.organisationName));
+      const requestedSubdomain = form.subdomain.trim();
       const dashboardUrl = createTenantSsoUrl(
-        tenantDetails?.tenantUrl,
+        requestedSubdomain ? tenantDetails?.tenantUrl : undefined,
         requestedSubdomain,
       );
       const handoff = new URLSearchParams({ access_token: token });
@@ -812,13 +809,18 @@ export default function RegisterPage() {
                           />
                         </div>
                         <p className="mt-2 break-all text-xs text-slate-500">
-                          Your workspace URL:{" "}
+                          {form.subdomain.trim()
+                            ? "Your workspace URL: "
+                            : "Suggested URL (leave blank to stay on the main domain): "}
                           <span className="text-phause-cyan">
                             {getTenantPreviewUrl(
                               form.organisationName || "your-organization",
                               form.subdomain,
                             )}
                           </span>
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Leave this blank to use Phause on the main domain.
                         </p>
                         <AnimatePresence>
                           {errors.subdomain && (

@@ -476,12 +476,9 @@ const handleResendOtp = async () => {
       const tenantDetails =
         extractTenantDetails(verificationResult) ??
         extractTenantDetails(registrationResult);
-      const requestedSubdomain =
-        tenantDetails?.subdomain ??
-        (form.subdomain.trim() ||
-          normalizeTenantSubdomain(form.organisationName));
+      const requestedSubdomain = form.subdomain.trim();
       const dashboardUrl = createTenantSsoUrl(
-        tenantDetails?.tenantUrl,
+        requestedSubdomain ? tenantDetails?.tenantUrl : undefined,
         requestedSubdomain,
       );
 
@@ -902,13 +899,18 @@ const handleResendOtp = async () => {
                         />
                       </div>
                       <p className="mt-2 break-all text-xs text-slate-500">
-                        Your workspace URL:{" "}
+                        {form.subdomain.trim()
+                          ? "Your workspace URL: "
+                          : "Suggested URL (leave blank to stay on the main domain): "}
                         <span className="text-phause-cyan">
                           {getTenantPreviewUrl(
                             form.organisationName || "your-organization",
                             form.subdomain,
                           )}
                         </span>
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Leave this blank to use Phause on the main domain.
                       </p>
                       {errors.subdomain && (
                         <p role="alert" className="mt-1.5 text-xs text-red-400">
