@@ -115,15 +115,31 @@ export function CoursePlayer({ course, access }: Props) {
   const deadlineRemaining = getDeadlineSeconds(course.attemptUntil);
   const deadlinePassed = deadlineRemaining === 0;
 
-  useEffect(() => {
-    if (!authenticated || phase === "result" || phase === "certificate" || phase === "expired") return;
-    const timer = window.setInterval(() => setRemaining((current) => Math.max(0, current - 1)), 1000);
-    return () => window.clearInterval(timer);
-  }, [authenticated, phase]);
+  const isExpired = authenticated && remaining === 0;
+const displayPhase = isExpired ? "expired" : phase;
 
-  useEffect(() => {
-    if (authenticated && remaining === 0) setPhase("expired");
-  }, [authenticated, remaining]);
+ useEffect(() => {
+  if (!authenticated || phase === "result" || phase === "certificate" || phase === "expired") {
+    return;
+  }
+
+  const timer = window.setInterval(() => {
+    setRemaining((current) => {
+      if (current <= 1) {
+        window.clearInterval(timer);
+        return 0;
+      }
+
+      return current - 1;
+    });
+  }, 1000);
+
+  return () => window.clearInterval(timer);
+}, [authenticated, phase]);
+
+  // useEffect(() => {
+  //   if (authenticated && remaining === 0) setPhase("expired");
+  // }, [authenticated, remaining]);
 
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -288,7 +304,7 @@ export function CoursePlayer({ course, access }: Props) {
       <div className={`training-layout ${!authenticated ? "is-locked" : ""}`} aria-disabled={!authenticated}>
         <section className="training-main-panel">
           <AnimatePresence mode="wait">
-            {phase === "material" && stage && (
+            {displayPhase === "material" && stage && (
               <motion.div key={`material-${stage.id}`} className="training-step" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
                 <div className="training-step-heading"><div><span className="training-step-label"><Play size={13} /> LEARNING MATERIAL</span><h2>{stage.title}</h2><p>Review this material carefully. Complete its knowledge check to continue.</p></div><span className="training-material-type">{material?.type || "Assessment"}</span></div>
                 {material?.type === "video" && material.contentRef && <div className="training-video-frame"><video key={material.contentRef} className="training-video" controls playsInline preload="metadata"><source src={material.contentRef} />Your browser does not support video playback.</video></div>}
@@ -299,15 +315,15 @@ export function CoursePlayer({ course, access }: Props) {
                 <div className="training-actions training-actions--end"><button className="training-button training-button--primary" disabled={!authenticated} onClick={questions.length ? openQuestions : continueMaterial}>{questions.length ? "Continue to questions" : "Continue to next section"}<ArrowRight size={17} /></button></div>
               </motion.div>
             )}
-            {phase === "question" && question && (
+            {displayPhase === "question" && question && (
               <motion.div key={question.id} className="training-step" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
                 <div className="training-step-heading"><div><span className="training-step-label">KNOWLEDGE CHECK</span><h2>Check your understanding</h2><p>Choose one answer to unlock the next step.</p></div><span className="training-question-number">{questionIndex + 1}/{questions.length}</span></div>
                 <div className="training-question-card"><div className="training-question-card__top"><span>{question.type === "true_false" ? "TRUE OR FALSE" : "MULTIPLE CHOICE"}</span><span>{stage?.title}</span></div><h3>{question.question}</h3><div className="training-options" role="radiogroup" aria-label="Answer options">{question.options.map((option, index) => <button key={`${question.id}-${index}`} type="button" role="radio" aria-checked={selected === index} className={`training-option ${selected === index ? "is-selected" : ""}`} onClick={() => setSelected(index)} disabled={!authenticated}><span className="training-option__letter">{String.fromCharCode(65 + index)}</span><span>{option}</span><span className="training-option__radio">{selected === index && <span />}</span></button>)}</div><div className="training-question-hint"><LockKeyhole size={14} /> Next remains locked until you select and submit an answer.</div></div>
                 <div className="training-actions training-actions--between"><button className="training-button training-button--quiet" disabled={!authenticated} onClick={() => setPhase("material")}><ArrowLeft size={16} /> Back to material</button><button className="training-button training-button--primary" disabled={!authenticated || selected === null} onClick={submitAnswer}>Submit answer <ArrowRight size={17} /></button></div>
               </motion.div>
             )}
-            {phase === "result" && <motion.div key="result" className="training-step training-result" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}><div className={`training-result-icon ${passed ? "is-correct" : "is-incorrect"}`}>{passed ? <CheckCircle2 size={32} /> : <XCircle size={32} />}</div><span className="training-step-label">TRAINING RESULT</span><h2>{passed ? "Training completed successfully" : "You did not reach the passing mark"}</h2><p className="training-result-copy">Your score is <b>{score}%</b>. The required passing mark is {course.passingMarks}%.</p>{access && <div className={`training-completion-status is-${completionState}`} role="status" aria-live="polite">{completionState === "saving" && "Saving your completion…"}{completionState === "saved" && "Your completion has been recorded."}{completionState === "failed" && <>Unable to save completion: {completionError} <button type="button" onClick={() => completionPayload && void saveCompletion(completionPayload)}>Retry</button></>}</div>}<div className="training-result-summary"><span>Correct answers</span><strong>{correctCount} / {allQuestions.length}</strong></div>{passed && <div className="training-certificate-form"><label htmlFor="certificate-name">Name for your certificate</label><input id="certificate-name" value={certificateName} onChange={(event) => setCertificateName(event.target.value)} placeholder="Enter your full name" /><button className="training-button training-button--primary" disabled={!certificateName.trim()} onClick={() => window.print()}><Award size={17} /> Print / Save certificate</button></div>}{!passed && <div className="training-actions training-actions--end"><button className="training-button training-button--primary" disabled={attemptsLeft <= 0 || deadlinePassed} onClick={retry}>{attemptsLeft > 0 ? `Try again (${attemptsLeft} left)` : "No attempts remaining"}<ArrowRight size={17} /></button></div>}</motion.div>}
-            {phase === "expired" && <motion.div key="expired" className="training-step training-result" initial={{ opacity: 0 }} animate={{ opacity: 1 }}><div className="training-result-icon is-incorrect"><Clock3 size={32} /></div><h2>Time is up</h2><p className="training-result-copy">Your training time has expired. Your answers have been locked.</p></motion.div>}
+            {displayPhase === "result" && <motion.div key="result" className="training-step training-result" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}><div className={`training-result-icon ${passed ? "is-correct" : "is-incorrect"}`}>{passed ? <CheckCircle2 size={32} /> : <XCircle size={32} />}</div><span className="training-step-label">TRAINING RESULT</span><h2>{passed ? "Training completed successfully" : "You did not reach the passing mark"}</h2><p className="training-result-copy">Your score is <b>{score}%</b>. The required passing mark is {course.passingMarks}%.</p>{access && <div className={`training-completion-status is-${completionState}`} role="status" aria-live="polite">{completionState === "saving" && "Saving your completion…"}{completionState === "saved" && "Your completion has been recorded."}{completionState === "failed" && <>Unable to save completion: {completionError} <button type="button" onClick={() => completionPayload && void saveCompletion(completionPayload)}>Retry</button></>}</div>}<div className="training-result-summary"><span>Correct answers</span><strong>{correctCount} / {allQuestions.length}</strong></div>{passed && <div className="training-certificate-form"><label htmlFor="certificate-name">Name for your certificate</label><input id="certificate-name" value={certificateName} onChange={(event) => setCertificateName(event.target.value)} placeholder="Enter your full name" /><button className="training-button training-button--primary" disabled={!certificateName.trim()} onClick={() => window.print()}><Award size={17} /> Print / Save certificate</button></div>}{!passed && <div className="training-actions training-actions--end"><button className="training-button training-button--primary" disabled={attemptsLeft <= 0 || deadlinePassed} onClick={retry}>{attemptsLeft > 0 ? `Try again (${attemptsLeft} left)` : "No attempts remaining"}<ArrowRight size={17} /></button></div>}</motion.div>}
+            {displayPhase === "expired" && <motion.div key="expired" className="training-step training-result" initial={{ opacity: 0 }} animate={{ opacity: 1 }}><div className="training-result-icon is-incorrect"><Clock3 size={32} /></div><h2>Time is up</h2><p className="training-result-copy">Your training time has expired. Your answers have been locked.</p></motion.div>}
           </AnimatePresence>
         </section>
         <aside className="training-sidebar"><div className="training-sidebar-card"><span className="training-step-label">COURSE OVERVIEW</span><h3>{course.title || course.name}</h3><p>{course.description}</p><div className="training-sidebar-stat"><span>Skill level</span><b>{course.skillLevel}</b></div><div className="training-sidebar-stat"><span>Passing marks</span><b>{course.passingMarks}%</b></div><div className="training-sidebar-stat"><span>Attempts remaining</span><b>{Math.max(0, course.maxAttempts - attemptsUsed)} / {course.maxAttempts}</b></div><div className="training-sidebar-stat"><span>Attempt deadline</span><b>{course.attemptUntil}</b></div>{course.tags?.length > 0 && <div className="training-tags">{course.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}</div></aside>
