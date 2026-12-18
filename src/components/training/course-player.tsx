@@ -5,12 +5,36 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Award, CheckCircle2, Clock3, FileText, Image as ImageIcon, LockKeyhole, Play, ShieldCheck, XCircle } from "lucide-react";
 import type { TrainingCourse, TrainingMaterial, TrainingQuestion } from "@/features/training/training-mock-data";
+import type { TrainingAccessContext } from "@/features/training/training-access";
 import "./course-player.css";
 
-type Props = { course: TrainingCourse };
+type Props = { course: TrainingCourse; access?: TrainingAccessContext };
 type Stage = { id: string; title: string; material?: TrainingMaterial; questions: TrainingQuestion[] };
 type AnswerMap = Record<string, number>;
 const AUTH_ENDPOINT = process.env.NEXT_PUBLIC_TRAINING_AUTH_ENDPOINT || "/api/training/authenticate";
+type CompletionPayload = {
+  moduleId: string;
+  employeeId: string;
+  status: "completed";
+  attemptNumber: number;
+  score: number;
+  passed: boolean;
+  correctAnswers: number;
+  totalQuestions: number;
+  durationSeconds: number;
+  completedAt: string;
+  answers: Array<{
+    questionId: string;
+    type: TrainingQuestion["type"];
+    question: string;
+    options: string[];
+    selectedAnswerIndex: number | null;
+    selectedAnswer: string | null;
+    correctAnswerIndex: number;
+    correctAnswer: string | undefined;
+    isCorrect: boolean;
+  }>;
+};
 
 type AuthResponse = { authenticated?: boolean; employeeId?: string; message?: string };
 
@@ -21,7 +45,7 @@ function formatTime(seconds: number) {
 
 function getDeadlineSeconds(date: string) {
   if (!date) return null;
-  const deadline = new Date(`${date}T23:59:59`).getTime();
+  const deadline = new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T23:59:59` : date).getTime();
   return Number.isNaN(deadline) ? null : Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
 }
 
@@ -45,19 +69,27 @@ function Countdown({ seconds }: { seconds: number }) {
   );
 }
 
-export function CoursePlayer({ course }: Props) {
+export function CoursePlayer({ course, access }: Props) {
   const stages = useMemo<Stage[]>(() => {
-    const materials = course.materials?.length ? course.materials : (course.videos || []);
+    const courseMaterials = course.materials || [];
+    const additionalVideos = (course.videos || []).filter(
+      (video) => !courseMaterials.some((material) =>
+        material.type === video.type &&
+        material.title === video.title &&
+        material.contentRef === video.contentRef,
+      ),
+    );
+    const materials = [...courseMaterials, ...additionalVideos];
     const materialStages: Stage[] = materials.map((material) => ({ id: material.id, title: material.title, material, questions: material.questions || [] }));
     if (course.questions?.length) materialStages.push({ id: "final-assessment", title: "Final knowledge check", questions: course.questions });
     return materialStages;
   }, [course]);
 
-  const [authenticated, setAuthenticated] = useState(false);
+  const [authenticated, setAuthenticated] = useState(Boolean(access));
   const [email, setEmail] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
-  const [employeeId, setEmployeeId] = useState("");
+  const [employeeId, setEmployeeId] = useState(access?.employee.id || "");
   const [stageIndex, setStageIndex] = useState(0);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<AnswerMap>({});
@@ -67,6 +99,9 @@ export function CoursePlayer({ course }: Props) {
   const [attemptsUsed, setAttemptsUsed] = useState(0);
   const [certificateName, setCertificateName] = useState("");
   const [showCertificate, setShowCertificate] = useState(false);
+  const [completionState, setCompletionState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const [completionError, setCompletionError] = useState("");
+  const [completionPayload, setCompletionPayload] = useState<CompletionPayload | null>(null);
 
   const stage = stages[stageIndex];
   const questions = stage?.questions || [];
@@ -114,6 +149,68 @@ export function CoursePlayer({ course }: Props) {
     }
   }
 
+  async function saveCompletion(payload: CompletionPayload) {
+    if (!access) return;
+    setCompletionState("saving");
+    setCompletionError("");
+
+    try {
+      const response = await fetch(`/api/training/access/${encodeURIComponent(access.token)}/complete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result: unknown = await response.json().catch(() => null);
+      const message = result && typeof result === "object" && "message" in result && typeof result.message === "string"
+        ? result.message
+        : "";
+      if (!response.ok) throw new Error(message || `Completion could not be saved (HTTP ${response.status}).`);
+      setCompletionState("saved");
+    } catch (error) {
+      setCompletionState("failed");
+      setCompletionError(error instanceof Error ? error.message : "Completion could not be saved. Please try again.");
+    }
+  }
+
+  function finishAttempt(finalAnswers: AnswerMap) {
+    const finalCorrectCount = allQuestions.filter((item) => finalAnswers[item.id] === item.correctAnswer).length;
+    const finalScore = allQuestions.length ? Math.round((finalCorrectCount / allQuestions.length) * 100) : 0;
+    setPhase("result");
+    setAttemptsUsed((count) => count + 1);
+    if (finalScore >= course.passingMarks) setShowCertificate(true);
+
+    if (access) {
+      const payload: CompletionPayload = {
+        moduleId: access.moduleId,
+        employeeId: access.employee.id,
+        status: "completed",
+        attemptNumber: attemptsUsed + 1,
+        score: finalScore,
+        passed: finalScore >= course.passingMarks,
+        correctAnswers: finalCorrectCount,
+        totalQuestions: allQuestions.length,
+        durationSeconds: Math.max(0, course.completionTime * 60 - remaining),
+        completedAt: new Date().toISOString(),
+        answers: allQuestions.map((item) => {
+          const selectedAnswerIndex = finalAnswers[item.id] ?? null;
+          return {
+            questionId: item.id,
+            type: item.type,
+            question: item.question,
+            options: item.options,
+            selectedAnswerIndex,
+            selectedAnswer: selectedAnswerIndex === null ? null : item.options[selectedAnswerIndex] ?? null,
+            correctAnswerIndex: item.correctAnswer,
+            correctAnswer: item.correctAnswerText,
+            isCorrect: selectedAnswerIndex === item.correctAnswer,
+          };
+        }),
+      };
+      setCompletionPayload(payload);
+      void saveCompletion(payload);
+    }
+  }
+
   function continueMaterial() {
     if (!authenticated || !stage || stage.questions.length) return;
     if (stageIndex < stages.length - 1) {
@@ -121,8 +218,7 @@ export function CoursePlayer({ course }: Props) {
       setPhase("material");
       return;
     }
-    setPhase("result");
-    setAttemptsUsed((count) => count + 1);
+    finishAttempt(answers);
   }
 
   function openQuestions() {
@@ -147,17 +243,14 @@ export function CoursePlayer({ course }: Props) {
       setPhase("material");
       return;
     }
-    const finalCorrect = allQuestions.filter((item) => nextAnswers[item.id] === item.correctAnswer).length;
-    const finalScore = allQuestions.length ? Math.round((finalCorrect / allQuestions.length) * 100) : 0;
-    setPhase("result");
-    setAttemptsUsed((count) => count + 1);
-    if (finalScore >= course.passingMarks) setShowCertificate(true);
+    finishAttempt(nextAnswers);
   }
 
   function retry() {
     if (attemptsLeft <= 0 || deadlinePassed) return;
     setStageIndex(0); setQuestionIndex(0); setAnswers({}); setSelected(null);
     setRemaining(course.completionTime * 60); setPhase("material"); setShowCertificate(false); setCertificateName("");
+    setCompletionState("idle"); setCompletionError(""); setCompletionPayload(null);
   }
 
   const passed = score >= course.passingMarks;
@@ -184,7 +277,7 @@ export function CoursePlayer({ course }: Props) {
         <div className="training-course-facts">
           <span className={`training-level training-level--${course.skillLevel.toLowerCase()}`}>{course.skillLevel} level</span>
           <span><Clock3 size={14} /> {course.completionTime} min</span>
-          <span>Attempt until: <b>{new Date(`${course.attemptUntil}T00:00:00`).toLocaleDateString()}</b></span>
+          <span>Attempt until: <b>{new Date(`${course.attemptUntil.slice(0, 10)}T00:00:00`).toLocaleDateString()}</b></span>
           <span>Attempts: <b>{Math.max(0, course.maxAttempts - attemptsUsed)} / {course.maxAttempts} left</b></span>
           <span>Pass mark: <b>{course.passingMarks}%</b></span>
         </div>
@@ -198,9 +291,10 @@ export function CoursePlayer({ course }: Props) {
             {phase === "material" && stage && (
               <motion.div key={`material-${stage.id}`} className="training-step" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
                 <div className="training-step-heading"><div><span className="training-step-label"><Play size={13} /> LEARNING MATERIAL</span><h2>{stage.title}</h2><p>Review this material carefully. Complete its knowledge check to continue.</p></div><span className="training-material-type">{material?.type || "Assessment"}</span></div>
-                {material?.type === "video" && <div className="training-video-frame"><video key={material.contentRef} className="training-video" controls playsInline preload="metadata"><source src={material.contentRef} />Your browser does not support video playback.</video></div>}
-                {material?.type === "pdf" && <div className="training-document-viewer"><div className="training-document-toolbar"><FileText size={18} /><span>{material.title}</span><a href={material.contentRef} target="_blank" rel="noreferrer">Open PDF ↗</a></div><iframe title={material.title} src={`${material.contentRef}#toolbar=1&navpanes=0`} /></div>}
-                {material?.type === "image" && <div className="training-image-viewer"><img src={material.contentRef} alt={material.title} /><span><ImageIcon size={15} /> {material.title}</span></div>}
+                {material?.type === "video" && material.contentRef && <div className="training-video-frame"><video key={material.contentRef} className="training-video" controls playsInline preload="metadata"><source src={material.contentRef} />Your browser does not support video playback.</video></div>}
+                {material?.type === "pdf" && material.contentRef && <div className="training-document-viewer"><div className="training-document-toolbar"><FileText size={18} /><span>{material.title}</span><a href={material.contentRef} target="_blank" rel="noreferrer">Open PDF ↗</a></div><iframe title={material.title} src={`${material.contentRef}#toolbar=1&navpanes=0`} /></div>}
+                {material?.type === "image" && material.contentRef && <div className="training-image-viewer"><img src={material.contentRef} alt={material.title} /><span><ImageIcon size={15} /> {material.title}</span></div>}
+                {material && !material.contentRef && <div className="training-question-card"><h3>{material.title}</h3><p>This learning material is currently unavailable.</p></div>}
                 {!material && <div className="training-question-card"><h3>Final knowledge check</h3><p>Answer the questions to complete your training.</p></div>}
                 <div className="training-actions training-actions--end"><button className="training-button training-button--primary" disabled={!authenticated} onClick={questions.length ? openQuestions : continueMaterial}>{questions.length ? "Continue to questions" : "Continue to next section"}<ArrowRight size={17} /></button></div>
               </motion.div>
@@ -212,7 +306,7 @@ export function CoursePlayer({ course }: Props) {
                 <div className="training-actions training-actions--between"><button className="training-button training-button--quiet" disabled={!authenticated} onClick={() => setPhase("material")}><ArrowLeft size={16} /> Back to material</button><button className="training-button training-button--primary" disabled={!authenticated || selected === null} onClick={submitAnswer}>Submit answer <ArrowRight size={17} /></button></div>
               </motion.div>
             )}
-            {phase === "result" && <motion.div key="result" className="training-step training-result" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}><div className={`training-result-icon ${passed ? "is-correct" : "is-incorrect"}`}>{passed ? <CheckCircle2 size={32} /> : <XCircle size={32} />}</div><span className="training-step-label">TRAINING RESULT</span><h2>{passed ? "Training completed successfully" : "You did not reach the passing mark"}</h2><p className="training-result-copy">Your score is <b>{score}%</b>. The required passing mark is {course.passingMarks}%.</p><div className="training-result-summary"><span>Correct answers</span><strong>{correctCount} / {allQuestions.length}</strong></div>{passed && <div className="training-certificate-form"><label htmlFor="certificate-name">Name for your certificate</label><input id="certificate-name" value={certificateName} onChange={(event) => setCertificateName(event.target.value)} placeholder="Enter your full name" /><button className="training-button training-button--primary" disabled={!certificateName.trim()} onClick={() => window.print()}><Award size={17} /> Print / Save certificate</button></div>}{!passed && <div className="training-actions training-actions--end"><button className="training-button training-button--primary" disabled={attemptsLeft <= 0 || deadlinePassed} onClick={retry}>{attemptsLeft > 0 ? `Try again (${attemptsLeft} left)` : "No attempts remaining"}<ArrowRight size={17} /></button></div>}</motion.div>}
+            {phase === "result" && <motion.div key="result" className="training-step training-result" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}><div className={`training-result-icon ${passed ? "is-correct" : "is-incorrect"}`}>{passed ? <CheckCircle2 size={32} /> : <XCircle size={32} />}</div><span className="training-step-label">TRAINING RESULT</span><h2>{passed ? "Training completed successfully" : "You did not reach the passing mark"}</h2><p className="training-result-copy">Your score is <b>{score}%</b>. The required passing mark is {course.passingMarks}%.</p>{access && <div className={`training-completion-status is-${completionState}`} role="status" aria-live="polite">{completionState === "saving" && "Saving your completion…"}{completionState === "saved" && "Your completion has been recorded."}{completionState === "failed" && <>Unable to save completion: {completionError} <button type="button" onClick={() => completionPayload && void saveCompletion(completionPayload)}>Retry</button></>}</div>}<div className="training-result-summary"><span>Correct answers</span><strong>{correctCount} / {allQuestions.length}</strong></div>{passed && <div className="training-certificate-form"><label htmlFor="certificate-name">Name for your certificate</label><input id="certificate-name" value={certificateName} onChange={(event) => setCertificateName(event.target.value)} placeholder="Enter your full name" /><button className="training-button training-button--primary" disabled={!certificateName.trim()} onClick={() => window.print()}><Award size={17} /> Print / Save certificate</button></div>}{!passed && <div className="training-actions training-actions--end"><button className="training-button training-button--primary" disabled={attemptsLeft <= 0 || deadlinePassed} onClick={retry}>{attemptsLeft > 0 ? `Try again (${attemptsLeft} left)` : "No attempts remaining"}<ArrowRight size={17} /></button></div>}</motion.div>}
             {phase === "expired" && <motion.div key="expired" className="training-step training-result" initial={{ opacity: 0 }} animate={{ opacity: 1 }}><div className="training-result-icon is-incorrect"><Clock3 size={32} /></div><h2>Time is up</h2><p className="training-result-copy">Your training time has expired. Your answers have been locked.</p></motion.div>}
           </AnimatePresence>
         </section>

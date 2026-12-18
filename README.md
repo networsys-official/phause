@@ -47,6 +47,10 @@ Before a commit containing code changes, the hook runs `npm run typecheck`. Docu
 
 This repository uses only the root `.env` file. Do not create `.env.local`, `.env.production`, or any other duplicate environment file. Compose, Next.js, CI, and deployment read configuration from `.env`.
 
+Token-based training links load and submit completions through the training API. Set
+`TRAINING_API_BASE_URL` in the root `.env` when the API host differs from the default
+`https://phishingsimulation.webandappdevelopmenttech.com/api`.
+
 ## Organization tenant subdomains
 
 Organization registration lets a user optionally choose a tenant subdomain. If

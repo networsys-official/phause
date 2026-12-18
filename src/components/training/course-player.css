@@ -91,6 +91,10 @@
 .training-result-icon.is-incorrect, .training-failed-icon { color: #ff9c91; border: 1px solid rgba(255,156,145,.2); background: rgba(255,156,145,.09); }
 .training-result h2 { margin: 4px 0 10px; font: 700 clamp(22px, 2.5vw, 29px) Manrope, sans-serif; }
 .training-result-copy { max-width: 590px; margin: 0 auto 25px; color: var(--tr-muted); font-size: 13px; line-height: 1.7; }
+.training-completion-status { width: min(100%, 520px); margin: 0 auto 18px; color: #8ca4b3; font-size: 12px; line-height: 1.6; }
+.training-completion-status.is-saved { color: #4ce2bb; }
+.training-completion-status.is-failed { color: #ff9c91; }
+.training-completion-status button { margin-left: 8px; color: #dce8ee; text-decoration: underline; text-underline-offset: 3px; }
 .training-result-summary { width: min(100%, 520px); display: flex; flex-direction: column; gap: 6px; padding: 15px 18px; border: 1px solid var(--tr-border); border-radius: 12px; background: rgba(255,255,255,.025); text-align: left; }
 .training-result-summary span { color: #718998; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; }
 .training-result-summary strong { color: #dce8ee; font-size: 12px; }
