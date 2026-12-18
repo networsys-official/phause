@@ -1,130 +1,67 @@
 export type TrainingQuestion = {
   id: string;
-  prompt: string;
+  type: "multiple_choice" | "true_false";
+  question: string;
   options: string[];
   correctAnswer: number;
-  explanation: string;
+  correctAnswerText?: string;
+  explanation?: string;
 };
 
-export type TrainingLesson = {
+export type TrainingMaterial = {
   id: string;
   title: string;
-  description: string;
-  duration: string;
-  videoUrl: string;
-  question: TrainingQuestion;
+  type: "video" | "pdf" | "image";
+  contentRef: string;
+  questions: TrainingQuestion[];
 };
 
 export type TrainingCourse = {
-  slug: string;
+  name: string;
   title: string;
   category: string;
+  slug: string;
   description: string;
-  instructor: string;
-  duration: string;
-  passingScore: number;
-  lessons: TrainingLesson[];
+  /** Intentionally not used by the course player. */
+  banner?: string;
+  thumbnailUrl?: string;
+  skillLevel: "beginner" | "intermediate" | "advanced" | string;
+  completionTime: number;
+  tags: string[];
+  maxAttempts: number;
+  passingMarks: number;
+  attemptUntil: string;
+  employeeIds: string[];
+  questions: TrainingQuestion[];
+  materials: TrainingMaterial[];
+  videos?: TrainingMaterial[];
 };
-
-const demoVideo =
-  "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
 
 export const mockCourses: TrainingCourse[] = [
   {
-    slug: "phishing-awareness",
-    title: "Phishing Awareness Training",
-    category: "Security awareness",
-    description:
-      "Learn how to recognise suspicious messages, avoid malicious links and report phishing attempts confidently.",
-    instructor: "Phause Security Team",
-    duration: "12 min",
-    passingScore: 75,
-    lessons: [
-      {
-        id: "lesson-01",
-        title: "Understanding phishing",
-        description:
-          "Understand what phishing is, why attackers use it and how it can affect an organisation.",
-        duration: "2:40",
-        videoUrl: demoVideo,
-        question: {
-          id: "q-01",
-          prompt: "What is the main purpose of a phishing attack?",
-          options: [
-            "To improve the performance of your computer",
-            "To trick people into revealing information or taking an unsafe action",
-            "To send routine company announcements",
-            "To update your email signature",
-          ],
-          correctAnswer: 1,
-          explanation:
-            "Phishing uses deceptive messages to make people reveal sensitive information, open malicious files or visit unsafe websites.",
-        },
-      },
-      {
-        id: "lesson-02",
-        title: "Spotting suspicious emails",
-        description:
-          "Look for unexpected requests, unusual sender addresses, pressure tactics and suspicious attachments.",
-        duration: "3:10",
-        videoUrl: demoVideo,
-        question: {
-          id: "q-02",
-          prompt: "Which is the strongest warning sign in an unexpected email?",
-          options: [
-            "It uses your organisation's normal font",
-            "It contains a standard meeting reminder",
-            "It pressures you to act urgently and open an unfamiliar attachment",
-            "It includes your department name",
-          ],
-          correctAnswer: 2,
-          explanation:
-            "Urgency combined with an unfamiliar attachment is a strong warning sign. Verify the request through a trusted channel.",
-        },
-      },
-      {
-        id: "lesson-03",
-        title: "Checking links safely",
-        description:
-          "Learn to inspect links carefully and avoid entering credentials on pages reached through unexpected messages.",
-        duration: "2:55",
-        videoUrl: demoVideo,
-        question: {
-          id: "q-03",
-          prompt: "An email asks you to sign in using a link. What should you do?",
-          options: [
-            "Click it because the email looks professional",
-            "Reply with your password to confirm your identity",
-            "Open the organisation's known website directly or verify with IT",
-            "Forward it to your whole team",
-          ],
-          correctAnswer: 2,
-          explanation:
-            "Use a trusted bookmark or type the known website address yourself. Report unexpected sign-in requests.",
-        },
-      },
-      {
-        id: "lesson-04",
-        title: "Reporting a phishing attempt",
-        description:
-          "Know what to do when you receive a suspicious email or accidentally interact with one.",
-        duration: "3:15",
-        videoUrl: demoVideo,
-        question: {
-          id: "q-04",
-          prompt: "You suspect that you clicked a phishing link. What is the best next step?",
-          options: [
-            "Ignore it and hope nothing happens",
-            "Delete the email and tell nobody",
-            "Report it to your IT or security team immediately and follow their guidance",
-            "Send the link to colleagues to ask if it is safe",
-          ],
-          correctAnswer: 2,
-          explanation:
-            "Prompt reporting helps the security team investigate, limit potential damage and guide you through the next steps.",
-        },
-      },
+    name: "Cybersecurity Awareness Training",
+    title: "Cybersecurity Awareness Training",
+    category: "Security Awareness",
+    slug: "cybersecurity-awareness-training",
+    description: "A comprehensive training module covering cybersecurity awareness, phishing prevention and secure working practices.",
+    thumbnailUrl: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=800&q=80",
+    skillLevel: "beginner",
+    completionTime: 30,
+    tags: ["Cybersecurity", "Security", "Awareness", "Phishing"],
+    maxAttempts: 3,
+    passingMarks: 70,
+    attemptUntil: "2027-01-31",
+    employeeIds: ["EMP001", "EMP002", "EMP003"],
+    questions: [
+      { id: "course-q1", type: "multiple_choice", question: "What is phishing?", options: ["A type of cyberattack", "A programming language", "A computer operating system", "A hardware component", "A networking protocol", "A database system"], correctAnswer: 0, correctAnswerText: "A type of cyberattack", explanation: "Phishing is a deceptive attempt to steal information or persuade someone to take an unsafe action." },
+      { id: "course-q2", type: "true_false", question: "You should share your password with colleagues.", options: ["True", "False"], correctAnswer: 1, correctAnswerText: "False", explanation: "Passwords must remain private. Use approved access-sharing methods instead." },
     ],
+    materials: [
+      { id: "material-video", title: "Introduction to Cybersecurity", type: "video", contentRef: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", questions: [{ id: "video-q1", type: "multiple_choice", question: "Why is cybersecurity important?", options: ["Protects sensitive information", "Improves screen brightness", "Increases internet speed", "Changes computer hardware", "Reduces monitor size", "None of the above"], correctAnswer: 0, correctAnswerText: "Protects sensitive information" }] },
+      { id: "material-pdf", title: "Cybersecurity Guidelines", type: "pdf", contentRef: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", questions: [] },
+      { id: "material-image", title: "Security Awareness Poster", type: "image", contentRef: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1400&q=85", questions: [] },
+    ],
+    videos: [],
   },
 ];
 
