@@ -7,6 +7,8 @@ import { ArrowLeft, ArrowRight, Award, CheckCircle2, Clock3, FileText, Image as 
 import type { TrainingCourse, TrainingMaterial, TrainingQuestion } from "@/features/training/training-mock-data";
 import type { TrainingAccessContext } from "@/features/training/training-access";
 import "./course-player.css";
+import Logo from "../../../public/logo/phause-logo.png"
+import Image from "next/image";
 
 type Props = { course: TrainingCourse; access?: TrainingAccessContext };
 type Stage = { id: string; title: string; material?: TrainingMaterial; questions: TrainingQuestion[] };
@@ -277,7 +279,7 @@ const displayPhase = isExpired ? "expired" : phase;
       <div className="training-orb training-orb--one" />
       <div className="training-orb training-orb--two" />
       <header className="training-topbar">
-        <Link className="training-brand" href="/" aria-label="Phause home"><span className="training-brand__mark"><ShieldCheck size={20} /></span><span>phause<span className="training-brand__dot">.</span></span></Link>
+        <Link className="training-brand" href="/" aria-label="Phause home"><span className="training-brand__mark"><Image src={Logo} alt="Phause logo" width={20} height={20} className="h-5 w-5 object-contain" /></span></Link>
         <div className="training-topbar__center"><span className="training-live-dot" />SECURITY AWARENESS ACADEMY</div>
         <div className="training-topbar__right">
           {authenticated && <Countdown seconds={remaining} />}

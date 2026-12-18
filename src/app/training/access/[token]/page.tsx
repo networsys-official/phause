@@ -30,10 +30,10 @@ export default async function TrainingAccessPage({ params }: Props) {
 
   if (!data) {
     return (
-      <main className="min-h-screen bg-slate-950 px-5 py-16 text-slate-100">
-        <section className="mx-auto max-w-lg rounded-2xl border border-white/10 bg-white p-8 text-slate-900 shadow-2xl">
-          <h1 className="text-xl font-bold">Training link unavailable</h1>
-          <p className="mt-3 text-sm leading-6 text-slate-600">{errorMessage}</p>
+      <main className="min-h-screen bg-[#070d14] px-5 py-16 text-slate-100">
+        <section className="mx-auto max-w-lg rounded-2xl border border-white/10 bg-[#101d29] p-8 text-slate-100 shadow-2xl">
+          <h1 className="text-[22px] font-bold">Training link unavailable</h1>
+          <p className="mt-3 text-base leading-6 text-slate-300">{errorMessage}</p>
         </section>
       </main>
     );
