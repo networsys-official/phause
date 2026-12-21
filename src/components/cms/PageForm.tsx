@@ -23,6 +23,7 @@ export type PageFormValue = {
 };
 
 const reservedSlugs = new Set(["api", "cms", "studio", "auth", "login", "registration", "_next", "admin", "home", "about", "services", "blog", "docs", "subscription", "contact", "faq", "privacy-policy", "terms-of-service", "how-it-works", "forgot-password", "reset-password", "403", "not-found"]);
+for (const slug of ["about", "contact", "services", "blog", "docs", "faq", "subscription", "knowledge-base"]) reservedSlugs.delete(slug);
 const systemSlugs = new Set(["home", "about", "contact", "services", "blog", "docs", "knowledge-base", "faq", "subscription", "registration"]);
 
 function suggestedSlug(title: string) {
