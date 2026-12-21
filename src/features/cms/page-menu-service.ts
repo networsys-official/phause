@@ -28,6 +28,8 @@ export const RESERVED_PAGE_SLUGS = new Set([
   "privacy-policy", "terms-of-service", "how-it-works", "forgot-password", "reset-password", "403", "not-found",
 ]);
 
+for (const slug of ["about", "contact", "services", "blog", "docs", "faq", "subscription", "knowledge-base"]) RESERVED_PAGE_SLUGS.delete(slug);
+
 export function isSystemPageSlug(slug: string) {
   return SYSTEM_PAGE_SLUG_SET.has(normalizeSlugValue(slug));
 }
