@@ -993,12 +993,12 @@ export default function Home() {
 
   const heroBlock = blockProps("hero");
   const aboutSection = customSectionByPosition(1);
-  const philosophyBlock = pageBlocks.find((item) => normalizeBlockType(String((item.type ?? ""))) === "homePhilosophy");
-  const whyChooseBlock = pageBlocks.find((item) => normalizeBlockType(String((item.type ?? ""))) === "homeReasons");
-  const servicesBlock = pageBlocks.find((item) => normalizeBlockType(String((item.type ?? ""))) === "homeServices");
-  const offersBlock = pageBlocks.find((item) => normalizeBlockType(String((item.type ?? ""))) === "homeOffers");
-  const processBlock = pageBlocks.find((item) => normalizeBlockType(String((item.type ?? ""))) === "homeProcess");
-  const ctaBlock = pageBlocks.find((item) => normalizeBlockType(String((item.type ?? ""))) === "homeCta");
+  const philosophyBlock = pageBlocks.find((item) => normalizeBlockType(String((item.type ?? ""))) === "homephilosophy");
+  const whyChooseBlock = pageBlocks.find((item) => normalizeBlockType(String((item.type ?? ""))) === "homereasons");
+  const servicesBlock = pageBlocks.find((item) => normalizeBlockType(String((item.type ?? ""))) === "homeservices");
+  const offersBlock = pageBlocks.find((item) => normalizeBlockType(String((item.type ?? ""))) === "homeoffers");
+  const processBlock = pageBlocks.find((item) => normalizeBlockType(String((item.type ?? ""))) === "homeprocess");
+  const ctaBlock = pageBlocks.find((item) => normalizeBlockType(String((item.type ?? ""))) === "homecta");
 
   const philosophyData = extractCmsSectionItems(philosophyBlock, defaults.philosophy).map((item, index: number) => {
     const record = typeof item === "object" && item ? item : {};
@@ -1053,9 +1053,9 @@ export default function Home() {
       desc: typeof record.description === "string" ? record.description : typeof record.desc === "string" ? record.desc : "",
     };
   });
-  const ctaBannerTitle = getBlockProp(ctaBlock ?? {}, "title", defaults.cta.title);
-  const ctaBannerDescription = getBlockProp(ctaBlock ?? {}, "description", defaults.cta.description);
-  const ctaBannerCta = getBlockProp(ctaBlock ?? {}, "buttonText", getBlockProp(ctaBlock ?? {}, "cta", defaults.cta.cta));
+  const ctaBannerTitle = getBlockProp((ctaBlock?.props as Record<string, unknown>) ?? {}, "title", defaults.cta.title);
+  const ctaBannerDescription = getBlockProp((ctaBlock?.props as Record<string, unknown>) ?? {}, "description", defaults.cta.description);
+  const ctaBannerCta = getBlockProp((ctaBlock?.props as Record<string, unknown>) ?? {}, "buttonText", getBlockProp((ctaBlock?.props as Record<string, unknown>) ?? {}, "cta", defaults.cta.cta));
   const philosophyTitle = getBlockProp(philosophyBlock ?? {}, "title", "Security is not a product. It's a mindset.");
   const philosophySubtitle = getBlockProp(philosophyBlock ?? {}, "subtitle", "Three core principles guide everything we build, ship, and defend.");
 
