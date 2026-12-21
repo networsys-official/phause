@@ -45,6 +45,11 @@ const accessPayload = {
     }],
   },
   employee: { id: "employee-1", name: "Sumit", email: "sumit@example.com" },
+  organization: { name: "Example Organization" },
+  certificateBranding: {
+    logo: "https://media.example/logo.png",
+    signature: "https://media.example/signature.png",
+  },
   status: "pending",
   expiresAt: "2026-12-25T23:59:59.999Z",
 };
@@ -71,6 +76,11 @@ describe("token-based training access", () => {
       materials: [{ id: "material-1", title: "Safety guide" }],
     });
     expect(result.access.employee).toEqual({ id: "employee-1", name: "Sumit" });
+    expect(result.organizationName).toBe("Example Organization");
+    expect(result.certificateBranding).toEqual({
+      logo: "https://media.example/logo.png",
+      signature: "https://media.example/signature.png",
+    });
     expect(JSON.stringify(result)).not.toContain("sumit@example.com");
   });
 

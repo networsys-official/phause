@@ -1,5 +1,6 @@
 import {
   parseTrainingAccessResponse,
+  type CertificateBranding,
   type TrainingAccessContext,
 } from "@/features/training/training-access";
 import type { TrainingCourse } from "@/features/training/training-mock-data";
@@ -19,6 +20,8 @@ export class TrainingAccessApiError extends Error {
 export type TrainingAccessData = {
   course: TrainingCourse;
   access: TrainingAccessContext;
+  organizationName: string;
+  certificateBranding: CertificateBranding;
 };
 
 function getAccessEndpoint(token: string): string {

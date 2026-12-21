@@ -11,6 +11,11 @@ export type TrainingAccessContext = {
   expiresAt: string;
 };
 
+export type CertificateBranding = {
+  logo?: string;
+  signature?: string;
+};
+
 type JsonRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is JsonRecord {
@@ -100,13 +105,22 @@ function parseMaterials(value: unknown, prefix: string): TrainingMaterial[] {
 export function parseTrainingAccessResponse(
   payload: unknown,
   token: string,
-): { course: TrainingCourse; access: TrainingAccessContext } {
+): {
+  course: TrainingCourse;
+  access: TrainingAccessContext;
+  organizationName: string;
+  certificateBranding: CertificateBranding;
+} {
   if (!isRecord(payload) || !isRecord(payload.module) || !isRecord(payload.employee)) {
     throw new Error("The training service returned an invalid access response.");
   }
 
   const moduleData = payload.module;
   const employee = payload.employee;
+  const organization = isRecord(payload.organization) ? payload.organization : {};
+  const branding = isRecord(payload.certificateBranding)
+    ? payload.certificateBranding
+    : {};
   const moduleId = requiredString(moduleData, "id", "a module ID");
   const employeeId = requiredString(employee, "id", "an employee ID");
   const employeeName = requiredString(employee, "name", "an employee name");
@@ -140,6 +154,11 @@ export function parseTrainingAccessResponse(
 
   return {
     course,
+    organizationName: optionalString(organization.name) ?? "",
+    certificateBranding: {
+      logo: optionalString(branding.logo),
+      signature: optionalString(branding.signature),
+    },
     access: {
       token,
       moduleId,

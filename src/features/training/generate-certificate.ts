@@ -8,9 +8,43 @@ export type CertificateData = {
   score: number;
   passingMarks: number;
   certificateId: string;
+  organizationName?: string;
+  logoUrl?: string;
+  signatureUrl?: string;
 };
 
-export function generateCertificate(data: CertificateData) {
+async function loadCertificateImage(url?: string): Promise<string | undefined> {
+  if (!url) return undefined;
+  const response = await fetch(url, { credentials: "omit", cache: "no-store" });
+  if (!response.ok) {
+    throw new Error("Unable to load the organization certificate image.");
+  }
+  const blob = await response.blob();
+  if (!["image/jpeg", "image/png", "image/webp"].includes(blob.type)) {
+    throw new Error(
+      "The organization certificate image has an unsupported format.",
+    );
+  }
+
+  const bitmap = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    bitmap.close();
+    throw new Error("Unable to prepare the organization certificate image.");
+  }
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return canvas.toDataURL("image/png");
+}
+
+export async function generateCertificate(data: CertificateData) {
+  const [logo, signature] = await Promise.all([
+    loadCertificateImage(data.logoUrl),
+    loadCertificateImage(data.signatureUrl),
+  ]);
   const pdf = new jsPDF({
     orientation: "landscape",
     unit: "mm",
@@ -50,12 +84,23 @@ export function generateCertificate(data: CertificateData) {
   // Top brand
   pdf.setTextColor(19, 38, 65);
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(17);
-  pdf.text("PHAUSE", pageWidth / 2, 28, { align: "center" });
+  if (logo) {
+    pdf.addImage(logo, "PNG", 126, 14, 45, 17, undefined, "FAST");
+    pdf.setFontSize(9);
+    pdf.text(data.organizationName || "PHAUSE", pageWidth / 2, 35, {
+      align: "center",
+    });
+  } else {
+    pdf.setFontSize(17);
+    pdf.text(data.organizationName || "PHAUSE", pageWidth / 2, 28, {
+      align: "center",
+    });
+  }
 
   pdf.setDrawColor(183, 145, 73);
   pdf.setLineWidth(0.6);
-  pdf.line(115, 33, 182, 33);
+  const brandDividerY = logo ? 40 : 33;
+  pdf.line(115, brandDividerY, 182, brandDividerY);
 
   // Certificate heading
   pdf.setTextColor(183, 145, 73);
@@ -77,8 +122,7 @@ export function generateCertificate(data: CertificateData) {
   pdf.setFont("times", "bold");
   pdf.setFontSize(32);
 
-  const employeeName =
-    data.employeeName.trim().slice(0, 55) || "Employee";
+  const employeeName = data.employeeName.trim().slice(0, 55) || "Employee";
 
   pdf.text(employeeName, pageWidth / 2, 85, {
     align: "center",
@@ -146,27 +190,34 @@ export function generateCertificate(data: CertificateData) {
   // Footer separator
   pdf.setDrawColor(210, 204, 193);
   pdf.setLineWidth(0.4);
-  pdf.line(30, 174, 267, 174);
+  if (signature) {
+    pdf.addImage(signature, "PNG", 124, 164, 49, 13, undefined, "FAST");
+    pdf.setTextColor(75, 82, 92);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(7);
+    pdf.text("Authorized signature", pageWidth / 2, 180, { align: "center" });
+  }
+  pdf.line(30, 184, 267, 184);
 
   // Employee ID
   pdf.setTextColor(75, 82, 92);
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(8);
-  pdf.text(`Employee ID: ${data.employeeId || "N/A"}`, 30, 184);
+  pdf.text(`Employee ID: ${data.employeeId || "N/A"}`, 30, 190);
 
   // Certificate ID
-  pdf.text(`Certificate ID: ${data.certificateId}`, 30, 190);
+  pdf.text(`Certificate ID: ${data.certificateId}`, 30, 196);
 
   // Brand footer
   pdf.setTextColor(19, 38, 65);
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(9);
-  pdf.text("PHAUSE", 267, 184, { align: "right" });
+  pdf.text(data.organizationName || "PHAUSE", 267, 190, { align: "right" });
 
   pdf.setTextColor(120, 120, 120);
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(7);
-  pdf.text("Security Awareness & Professional Learning", 267, 190, {
+  pdf.text("Security Awareness & Professional Learning", 267, 196, {
     align: "right",
   });
 

@@ -5,14 +5,22 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Award, CheckCircle2, Clock3, FileText, Image as ImageIcon, LockKeyhole, Play, ShieldCheck, XCircle } from "lucide-react";
 import type { TrainingCourse, TrainingMaterial, TrainingQuestion } from "@/features/training/training-mock-data";
-import type { TrainingAccessContext } from "@/features/training/training-access";
+import type {
+  CertificateBranding,
+  TrainingAccessContext,
+} from "@/features/training/training-access";
 import "./course-player.css";
 import Logo from "../../../public/logo/phause-logo.png"
 import Image from "next/image";
 import { generateCertificate } from "@/features/training/generate-certificate";
 
 
-type Props = { course: TrainingCourse; access?: TrainingAccessContext };
+type Props = {
+  course: TrainingCourse;
+  access?: TrainingAccessContext;
+  organizationName?: string;
+  certificateBranding?: CertificateBranding;
+};
 type Stage = { id: string; title: string; material?: TrainingMaterial; questions: TrainingQuestion[] };
 type AnswerMap = Record<string, number>;
 const AUTH_ENDPOINT = process.env.NEXT_PUBLIC_TRAINING_AUTH_ENDPOINT || "/api/training/authenticate";
@@ -73,7 +81,7 @@ function Countdown({ seconds }: { seconds: number }) {
   );
 }
 
-export function CoursePlayer({ course, access }: Props) {
+export function CoursePlayer({ course, access, organizationName, certificateBranding }: Props) {
   const stages = useMemo<Stage[]>(() => {
     const courseMaterials = course.materials || [];
     const additionalVideos = (course.videos || []).filter(
@@ -105,6 +113,7 @@ export function CoursePlayer({ course, access }: Props) {
   const [showCertificate, setShowCertificate] = useState(false);
   const [completionState, setCompletionState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [completionError, setCompletionError] = useState("");
+  const [certificateError, setCertificateError] = useState("");
   const [completionPayload, setCompletionPayload] = useState<CompletionPayload | null>(null);
   const [certificateId, setCertificateId] = useState("");
 
@@ -186,6 +195,14 @@ const displayPhase = isExpired ? "expired" : phase;
         ? result.message
         : "";
       if (!response.ok) throw new Error(message || `Completion could not be saved (HTTP ${response.status}).`);
+      const savedCertificateId =
+        result &&
+        typeof result === "object" &&
+        "certificateId" in result &&
+        typeof result.certificateId === "string"
+          ? result.certificateId
+          : "";
+      if (savedCertificateId) setCertificateId(savedCertificateId);
       setCompletionState("saved");
     } catch (error) {
       setCompletionState("failed");
@@ -199,15 +216,19 @@ const displayPhase = isExpired ? "expired" : phase;
     setPhase("result");
     setAttemptsUsed((count) => count + 1);
     if (finalScore >= course.passingMarks) {
-  setShowCertificate(true);
-
-  const uniqueId = `PHAUSE-${new Date().getFullYear()}-${crypto
-    .randomUUID()
-    .slice(0, 8)
-    .toUpperCase()}`;
-
-  setCertificateId(uniqueId);
-}
+      setShowCertificate(true);
+      setCertificateError("");
+      if (!access) {
+        setCertificateId(
+          `PHAUSE-${new Date().getFullYear()}-${crypto
+            .randomUUID()
+            .slice(0, 8)
+            .toUpperCase()}`,
+        );
+      } else {
+        setCertificateId("");
+      }
+    }
 
     if (access) {
       const payload: CompletionPayload = {
@@ -291,6 +312,30 @@ const displayPhase = isExpired ? "expired" : phase;
   (!access || completionState === "saved");
   const material = stage?.material;
 
+  async function downloadCertificate() {
+    setCertificateError("");
+    try {
+      await generateCertificate({
+        employeeName: certificateName.trim(),
+        employeeId: employeeId || access?.employee.id || "N/A",
+        courseTitle: course.title || course.name,
+        completionDate: new Date().toLocaleDateString("en-GB"),
+        score,
+        passingMarks: course.passingMarks,
+        certificateId,
+        organizationName,
+        logoUrl: certificateBranding?.logo,
+        signatureUrl: certificateBranding?.signature,
+      });
+    } catch (error) {
+      setCertificateError(
+        error instanceof Error
+          ? error.message
+          : "Unable to generate the certificate. Please try again.",
+      );
+    }
+  }
+
   return (
     <main className="training-shell">
       <div className="training-orb training-orb--one" />
@@ -341,25 +386,17 @@ const displayPhase = isExpired ? "expired" : phase;
                 <div className="training-actions training-actions--between"><button className="training-button training-button--quiet" disabled={!authenticated} onClick={() => setPhase("material")}><ArrowLeft size={16} /> Back to material</button><button className="training-button training-button--primary" disabled={!authenticated || selected === null} onClick={submitAnswer}>Submit answer <ArrowRight size={17} /></button></div>
               </motion.div>
             )}
-            {displayPhase === "result" && <motion.div key="result" className="training-step training-result" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}><div className={`training-result-icon ${passed ? "is-correct" : "is-incorrect"}`}>{passed ? <CheckCircle2 size={32} /> : <XCircle size={32} />}</div><span className="training-step-label">TRAINING RESULT</span><h2>{passed ? "Training completed successfully" : "You did not reach the passing mark"}</h2><p className="training-result-copy">Your score is <b>{score}%</b>. The required passing mark is {course.passingMarks}%.</p>{access && <div className={`training-completion-status is-${completionState}`} role="status" aria-live="polite">{completionState === "saving" && "Saving your completion…"}{completionState === "saved" && "Your completion has been recorded."}{completionState === "failed" && <>Unable to save completion: {completionError} <button type="button" onClick={() => completionPayload && void saveCompletion(completionPayload)}>Retry</button></>}</div>}<div className="training-result-summary"><span>Correct answers</span><strong>{correctCount} / {allQuestions.length}</strong></div>{passed && <div className="training-certificate-form"><label htmlFor="certificate-name">Name for your certificate</label><input id="certificate-name" value={certificateName} onChange={(event) => setCertificateName(event.target.value)} placeholder="Enter your full name" /><button
+            {displayPhase === "result" && <motion.div key="result" className="training-step training-result" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}><div className={`training-result-icon ${passed ? "is-correct" : "is-incorrect"}`}>{passed ? <CheckCircle2 size={32} /> : <XCircle size={32} />}</div><span className="training-step-label">TRAINING RESULT</span><h2>{passed ? "Training completed successfully" : "You did not reach the passing mark"}</h2><p className="training-result-copy">Your score is <b>{score}%</b>. The required passing mark is {course.passingMarks}%.</p>{access && <div className={`training-completion-status is-${completionState}`} role="status" aria-live="polite">{completionState === "saving" && "Saving your completion…"}            {completionState === "saved" && "Your training result has been recorded."}{completionState === "failed" && <>Unable to save completion: {completionError} <button type="button" onClick={() => completionPayload && void saveCompletion(completionPayload)}>Retry</button></>}</div>}<div className="training-result-summary"><span>Correct answers</span><strong>{correctCount} / {allQuestions.length}</strong></div>{passed && <div className="training-certificate-form"><label htmlFor="certificate-name">Name for your certificate</label><input id="certificate-name" value={certificateName} onChange={(event) => setCertificateName(event.target.value)} placeholder="Enter your full name" /><button
   type="button"
   className="training-button training-button--primary"
   disabled={!canDownloadCertificate}
-  onClick={() =>
-    generateCertificate({
-      employeeName: certificateName.trim(),
-      employeeId: employeeId || access?.employee.id || "N/A",
-      courseTitle: course.title || course.name,
-      completionDate: new Date().toLocaleDateString("en-GB"),
-      score,
-      passingMarks: course.passingMarks,
-      certificateId,
-    })
-  }
+  onClick={() => void downloadCertificate()}
 >
   <Award size={17} />
   Download Certificate PDF
 </button>
+{certificateId && <p className="training-certificate-note">Certificate ID: {certificateId}</p>}
+{certificateError && <p className="training-auth-error" role="alert">{certificateError}</p>}
 
 {access && completionState !== "saved" && (
   <p className="training-certificate-note">

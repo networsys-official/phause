@@ -33,11 +33,20 @@ export default async function TrainingAccessPage({ params }: Props) {
       <main className="min-h-screen bg-[#070d14] px-5 py-16 text-slate-100">
         <section className="mx-auto max-w-lg rounded-2xl border border-white/10 bg-[#101d29] p-8 text-slate-100 shadow-2xl">
           <h1 className="text-[22px] font-bold">Training link unavailable</h1>
-          <p className="mt-3 text-base leading-6 text-slate-300">{errorMessage}</p>
+          <p className="mt-3 text-base leading-6 text-slate-300">
+            {errorMessage}
+          </p>
         </section>
       </main>
     );
   }
 
-  return <CoursePlayer course={data.course} access={data.access} />;
+  return (
+    <CoursePlayer
+      course={data.course}
+      access={data.access}
+      organizationName={data.organizationName}
+      certificateBranding={data.certificateBranding}
+    />
+  );
 }
