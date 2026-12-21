@@ -12,6 +12,7 @@ export interface SubscriptionPlanResponse {
     currency: string;
     billingCycle: BillingCycle;
     maxCampaigns: number;
+    maxCampaignsPerDay: number;
     maxUsers: number;
     features: PlanFeatures;
     isActive: boolean;

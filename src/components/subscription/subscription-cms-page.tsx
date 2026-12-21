@@ -161,6 +161,7 @@ export function SubscriptionCmsPage({ adminPlans, adminPlansLoading = false, adm
   const comparisonRows: PlanComparisonRow[] = [
     { id: "maximum-users", name: "Maximum users", values: adminPlans.map((plan) => plan.maxUsers == null || plan.maxUsers === 0 ? "Unlimited" : plan.maxUsers) },
     { id: "maximum-campaigns", name: "Maximum campaigns", values: adminPlans.map((plan) => plan.maxCampaigns == null || plan.maxCampaigns === 0 ? "Unlimited" : plan.maxCampaigns) },
+    { id: "maximum-campaigns-per-day", name: "Maximum campaigns per day", values: adminPlans.map((plan) => plan.maxCampaignsPerDay === 0 ? "Unlimited" : plan.maxCampaignsPerDay) },
     { id: "billing-cycle", name: "Billing cycle", values: adminPlans.map((plan) => plan.billingCycle) },
     { id: "free-trial", name: "Free trial", values: adminPlans.map((plan) => plan.trialDays != null && plan.trialDays > 0 ? `${plan.trialDays} days` : "No trial") },
     ...getPlanFeatureComparisonRows(adminPlans),

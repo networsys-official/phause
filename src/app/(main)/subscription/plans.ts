@@ -32,6 +32,7 @@ export interface Plan {
 
     rawFeatures: PlanFeatures;
     maxCampaigns: number;
+    maxCampaignsPerDay: number;
     maxUsers: number;
 }
 
@@ -111,6 +112,10 @@ export function mapApiPlanToPlan(apiPlan: SubscriptionPlanResponse): Plan {
             value: formatLimit(apiPlan.maxCampaigns),
         },
         {
+            label: "Maximum Campaigns Per Day",
+            value: formatLimit(apiPlan.maxCampaignsPerDay),
+        },
+        {
             label: "Maximum Users",
             value: formatLimit(apiPlan.maxUsers),
         },
@@ -140,6 +145,7 @@ export function mapApiPlanToPlan(apiPlan: SubscriptionPlanResponse): Plan {
         features,
         rawFeatures: apiPlan.features || {},
         maxCampaigns: apiPlan.maxCampaigns,
+        maxCampaignsPerDay: apiPlan.maxCampaignsPerDay,
         maxUsers: apiPlan.maxUsers,
     };
 }
@@ -173,6 +179,7 @@ export const PLANS: Plan[] = [
         ],
         rawFeatures: {},
         maxCampaigns: 5,
+        maxCampaignsPerDay: 0,
         maxUsers: 10,
     },
     {
@@ -203,6 +210,7 @@ export const PLANS: Plan[] = [
         ],
         rawFeatures: {},
         maxCampaigns: 50,
+        maxCampaignsPerDay: 0,
         maxUsers: 25,
     },
     {
@@ -235,6 +243,7 @@ export const PLANS: Plan[] = [
         ],
         rawFeatures: {},
         maxCampaigns: 500,
+        maxCampaignsPerDay: 0,
         maxUsers: 100,
     },
     {
@@ -265,6 +274,7 @@ export const PLANS: Plan[] = [
         ],
         rawFeatures: {},
         maxCampaigns: 5000,
+        maxCampaignsPerDay: 0,
         maxUsers: 250,
     },
 ];

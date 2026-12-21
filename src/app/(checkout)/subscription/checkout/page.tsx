@@ -547,6 +547,18 @@ function CheckoutInner() {
 
                                             <div className="flex items-center justify-between gap-4">
                                                 <span className="text-sm text-slate-400">
+                                                    Maximum campaigns per day
+                                                </span>
+
+                                                <span className="text-sm font-bold text-slate-200">
+                                                    {plan.maxCampaignsPerDay === 0
+                                                        ? "Unlimited"
+                                                        : plan.maxCampaignsPerDay.toLocaleString()}
+                                                </span>
+                                            </div>
+
+                                            <div className="flex items-center justify-between gap-4">
+                                                <span className="text-sm text-slate-400">
                                                     Maximum users
                                                 </span>
 

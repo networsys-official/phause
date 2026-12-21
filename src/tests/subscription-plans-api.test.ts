@@ -19,6 +19,7 @@ describe("public subscription plans API", () => {
         currency: "usd",
         billingCycle: "MONTHLY",
         maxCampaigns: 20,
+        maxCampaignsPerDay: 2,
         maxUsers: 70,
         features: { apiQuotaMonthly: 1000, premiumTemplates: true, phishing_campaigns: true },
         isActive: true,
@@ -38,6 +39,7 @@ describe("public subscription plans API", () => {
       name: "Starter",
       price: 29,
       billingCycle: "MONTHLY",
+      maxCampaignsPerDay: 2,
       features: { apiQuotaMonthly: 1000 },
     });
   });

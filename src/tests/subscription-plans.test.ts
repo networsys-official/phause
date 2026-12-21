@@ -14,6 +14,7 @@ const fixture = {
   currency: "usd",
   billingCycle: "MONTHLY",
   maxCampaigns: 20,
+  maxCampaignsPerDay: 0,
   maxUsers: 70,
   trialDays: 14,
   features: { "Premium Templates": true, "ssoEnabled": false },
@@ -50,7 +51,9 @@ describe("subscription admin plan cards", () => {
 
     expect(screen.getByText("$29.00")).toBeTruthy();
     expect(screen.getByText("/ month")).toBeTruthy();
-    expect(screen.getByText(/Maximum Campaigns/i)).toBeTruthy();
+    expect(screen.getByText("Maximum Campaigns", { exact: true })).toBeTruthy();
+    expect(screen.getByText("Maximum Campaigns Per Day", { exact: true })).toBeTruthy();
+    expect(screen.getByText("Unlimited")).toBeTruthy();
     expect(screen.getByText(/Maximum Users/i)).toBeTruthy();
     expect(screen.getByText(/Billing Cycle/i)).toBeTruthy();
     expect(screen.getByText(/Free Trial/i)).toBeTruthy();
@@ -101,6 +104,7 @@ describe("subscription admin plan cards", () => {
       price: "59",
       billingCycle: "YEARLY",
       maxCampaigns: 120,
+      maxCampaignsPerDay: 10,
       maxUsers: 500,
       trialDays: 30,
       features: { "Premium Templates": false, apiAccess: true },
@@ -123,6 +127,10 @@ describe("subscription admin plan cards", () => {
     const usersRow = within(table).getByRole("row", { name: /Maximum users/ });
     expect(within(usersRow).getByText("70")).toBeTruthy();
     expect(within(usersRow).getByText("500")).toBeTruthy();
+
+    const campaignsPerDayRow = within(table).getByRole("row", { name: /Maximum campaigns per day/ });
+    expect(within(campaignsPerDayRow).getByText("Unlimited")).toBeTruthy();
+    expect(within(campaignsPerDayRow).getByText("10")).toBeTruthy();
 
     const featureRow = within(table).getByRole("row", { name: /Premium Templates/ });
     expect(within(featureRow).getByText("Included")).toBeTruthy();

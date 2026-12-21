@@ -11,6 +11,7 @@ export const adminPlanSchema = z.object({
   currency: z.string().default("usd"),
   billingCycle: z.enum(["MONTHLY", "YEARLY", "monthly", "yearly"]).transform((value) => value.toUpperCase()),
   maxCampaigns: z.number().nullable().optional().default(0),
+  maxCampaignsPerDay: z.number().nullable().optional().default(0).transform((value) => value ?? 0),
   maxUsers: z.number().nullable().optional().default(0),
   trialDays: z.number().nullable().optional().default(0),
   features: z.record(z.string(), adminFeatureSchema).default({}),
