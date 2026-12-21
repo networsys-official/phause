@@ -324,9 +324,6 @@ export async function PUT(request: NextRequest) {
     const body = { ...parsed, slug: normalizedSlug };
     const slugChanged = normalizedSlug !== existing.slug;
 
-    if (slugChanged && isSystemPageSlug(existing.slug)) {
-      return NextResponse.json({ success: false, message: "The address of a system page is fixed." }, { status: 400 });
-    }
     if (slugChanged) {
       const slugError = validatePageSlug(normalizedSlug);
       if (slugError) return NextResponse.json({ success: false, message: slugError }, { status: 400 });
