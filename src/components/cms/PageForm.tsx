@@ -84,7 +84,7 @@ export function PageForm({
     if (!value.slug) return "Address is required.";
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.slug)) return "Use lowercase letters, numbers, and hyphens only.";
     if (reservedSlugs.has(value.slug)) return `The address "${value.slug}" is reserved and cannot be used.`;
-    if (!systemPage && existingSlugs.includes(value.slug) && existingSlugs.filter((slug) => slug === value.slug).length > 0 && value.slug !== initial?.slug) return `The address "${value.slug}" is already used.`;
+    if (existingSlugs.includes(value.slug) && existingSlugs.filter((slug) => slug === value.slug).length > 0 && value.slug !== initial?.slug) return `The address "${value.slug}" is already used.`;
     return "";
   }, [value.slug, existingSlugs, initial?.slug, systemPage]);
 
@@ -195,7 +195,7 @@ export function PageForm({
         <p className="mt-1 text-sm text-slate-400">Give this page a clear name and address.</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <label className="block text-sm text-slate-300">Title *<input required value={value.title} onChange={(event) => update({ title: event.target.value })} className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" /><span className="mt-1 block text-xs text-slate-400">The title editors and visitors see.</span>{fieldErrors.title ? <span className="mt-1 block text-xs text-rose-300">{fieldErrors.title}</span> : null}</label>
-          <label className="block text-sm text-slate-300">Address / slug *<input required readOnly={systemPage} value={value.slug} onChange={(event) => { setSlugEdited(true); update({ slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }); }} className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white read-only:cursor-not-allowed read-only:opacity-70" /><span className={`mt-1 block text-xs ${slugError ? "text-rose-300" : "text-cyan-200"}`}>{systemPage ? "This system page address is fixed." : slugError || `Live address: /${value.slug}`}</span></label>
+          <label className="block text-sm text-slate-300">Address / slug *<input required readOnly={initial?.slug === "home"} value={value.slug} onChange={(event) => { setSlugEdited(true); update({ slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }); }} className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white read-only:cursor-not-allowed read-only:opacity-70" /><span className={`mt-1 block text-xs ${slugError ? "text-rose-300" : "text-cyan-200"}`}>{initial?.slug === "home" ? "The home page address is fixed." : slugError || `Live address: /${value.slug}`}</span></label>
           <label className="block text-sm text-slate-300 md:col-span-2">Status<select value={value.status} onChange={(event) => update({ status: event.target.value as "DRAFT" | "PUBLISHED" })} className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white"><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option></select></label>
         </div>
       </section>
