@@ -163,6 +163,10 @@ async function ensurePages() {
 
 		if (existing) continue;
 
+		// A renamed system page keeps its SEO row, so don't recreate it.
+		const seoTaken = await prisma.seo.findUnique({ where: { slug: `${slug}-seo` } });
+		if (seoTaken) continue;
+
 		await prisma.page.create({
 			data: {
 				slug,
