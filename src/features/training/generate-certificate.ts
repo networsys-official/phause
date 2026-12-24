@@ -1,3 +1,4 @@
+
 import { jsPDF } from "jspdf";
 
 export type CertificateData = {
@@ -6,37 +7,48 @@ export type CertificateData = {
   courseTitle: string;
   completionDate: string;
   score: number;
-  passingMarks: number;
   certificateId: string;
   organizationName?: string;
   logoUrl?: string;
   signatureUrl?: string;
 };
 
-async function loadCertificateImage(url?: string): Promise<string | undefined> {
+async function loadCertificateImage(
+  url?: string,
+): Promise<string | undefined> {
   if (!url) return undefined;
-  const response = await fetch(url, { credentials: "omit", cache: "no-store" });
+
+  const response = await fetch(url, {
+    credentials: "omit",
+    cache: "no-store",
+  });
+
   if (!response.ok) {
     throw new Error("Unable to load the organization certificate image.");
   }
+
   const blob = await response.blob();
+
   if (!["image/jpeg", "image/png", "image/webp"].includes(blob.type)) {
-    throw new Error(
-      "The organization certificate image has an unsupported format.",
-    );
+    throw new Error("The certificate image has an unsupported format.");
   }
 
   const bitmap = await createImageBitmap(blob);
   const canvas = document.createElement("canvas");
+
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
+
   const context = canvas.getContext("2d");
+
   if (!context) {
     bitmap.close();
-    throw new Error("Unable to prepare the organization certificate image.");
+    throw new Error("Unable to prepare the certificate image.");
   }
+
   context.drawImage(bitmap, 0, 0);
   bitmap.close();
+
   return canvas.toDataURL("image/png");
 }
 
@@ -45,189 +57,292 @@ export async function generateCertificate(data: CertificateData) {
     loadCertificateImage(data.logoUrl),
     loadCertificateImage(data.signatureUrl),
   ]);
+
   const pdf = new jsPDF({
     orientation: "landscape",
     unit: "mm",
     format: "a4",
   });
 
-  const pageWidth = 297;
-  const pageHeight = 210;
+  const W = 297;
+  const H = 210;
+  const center = W / 2;
 
-  // Background
-  pdf.setFillColor(250, 249, 246);
-  pdf.rect(0, 0, pageWidth, pageHeight, "F");
+  // --------------------------------------------------
+  // COLOR PALETTE
+  // --------------------------------------------------
 
-  // Outer gold border
-  pdf.setDrawColor(183, 145, 73);
-  pdf.setLineWidth(1.2);
-  pdf.rect(7, 7, pageWidth - 14, pageHeight - 14);
+  const navy = [19, 38, 65] as const;
+  const gold = [183, 145, 73] as const;
+  const muted = [104, 111, 122] as const;
+  const ivory = [250, 249, 246] as const;
+  const lightGold = [232, 222, 201] as const;
 
-  // Inner navy border
-  pdf.setDrawColor(19, 38, 65);
+  // --------------------------------------------------
+  // BACKGROUND
+  // --------------------------------------------------
+
+  pdf.setFillColor(...ivory);
+  pdf.rect(0, 0, W, H, "F");
+
+  // Subtle decorative side panel
+  pdf.setFillColor(244, 241, 234);
+  pdf.rect(0, 0, 9, H, "F");
+
+  pdf.setFillColor(...navy);
+  pdf.rect(0, 0, 3, H, "F");
+
+  // Outer border
+  pdf.setDrawColor(...lightGold);
   pdf.setLineWidth(0.5);
-  pdf.rect(11, 11, pageWidth - 22, pageHeight - 22);
+  pdf.rect(9, 9, W - 18, H - 18);
 
-  // Decorative corner accents
-  pdf.setFillColor(183, 145, 73);
-  const corners = [
-    [15, 15],
-    [pageWidth - 15, 15],
-    [15, pageHeight - 15],
-    [pageWidth - 15, pageHeight - 15],
-  ];
+  // Main border
+  pdf.setDrawColor(...gold);
+  pdf.setLineWidth(0.8);
+  pdf.rect(13, 13, W - 26, H - 26);
 
-  corners.forEach(([x, y]) => {
-    pdf.circle(x, y, 1.5, "F");
-  });
+  // Top and bottom decorative lines
+  pdf.setDrawColor(...navy);
+  pdf.setLineWidth(0.35);
+  pdf.line(28, 19, W - 28, 19);
+  pdf.line(28, H - 19, W - 28, H - 19);
 
-  // Top brand
-  pdf.setTextColor(19, 38, 65);
-  pdf.setFont("helvetica", "bold");
+  // --------------------------------------------------
+  // LOGO
+  // --------------------------------------------------
+
   if (logo) {
-    pdf.addImage(logo, "PNG", 126, 14, 45, 17, undefined, "FAST");
-    pdf.setFontSize(9);
-    pdf.text(data.organizationName || "PHAUSE", pageWidth / 2, 35, {
-      align: "center",
-    });
+    const logoWidth = 42;
+    const logoHeight = 19;
+
+    pdf.addImage(
+      logo,
+      "PNG",
+      center - logoWidth / 2,
+      25,
+      logoWidth,
+      logoHeight,
+      undefined,
+      "FAST",
+    );
   } else {
-    pdf.setFontSize(17);
-    pdf.text(data.organizationName || "PHAUSE", pageWidth / 2, 28, {
-      align: "center",
-    });
+    pdf.setTextColor(...navy);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(19);
+    pdf.text("PHAUSE", center, 38, { align: "center" });
   }
 
-  pdf.setDrawColor(183, 145, 73);
-  pdf.setLineWidth(0.6);
-  const brandDividerY = logo ? 40 : 33;
-  pdf.line(115, brandDividerY, 182, brandDividerY);
+  // Small gold divider
+  pdf.setDrawColor(...gold);
+  pdf.setLineWidth(0.8);
+  pdf.line(center - 20, 49, center + 20, 49);
 
-  // Certificate heading
-  pdf.setTextColor(183, 145, 73);
+  // --------------------------------------------------
+  // CERTIFICATE HEADING
+  // --------------------------------------------------
+
+  pdf.setTextColor(...gold);
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(11);
-  pdf.text("CERTIFICATE OF COMPLETION", pageWidth / 2, 46, {
+  pdf.setFontSize(10);
+
+  pdf.text("CERTIFICATE OF COMPLETION", center, 62, {
     align: "center",
+    charSpace: 2,
   });
 
-  pdf.setTextColor(19, 38, 65);
+  pdf.setTextColor(...navy);
   pdf.setFont("times", "normal");
-  pdf.setFontSize(27);
-  pdf.text("This certificate is proudly presented to", pageWidth / 2, 65, {
+  pdf.setFontSize(25);
+
+  pdf.text("Presented with recognition to", center, 79, {
     align: "center",
   });
 
-  // Employee name
-  pdf.setTextColor(19, 38, 65);
+  // --------------------------------------------------
+  // EMPLOYEE NAME
+  // --------------------------------------------------
+
+  const employeeName =
+    data.employeeName.trim().slice(0, 65) || "Employee";
+
+  pdf.setTextColor(...navy);
   pdf.setFont("times", "bold");
   pdf.setFontSize(32);
 
-  const employeeName = data.employeeName.trim().slice(0, 55) || "Employee";
+  const nameLines = pdf.splitTextToSize(employeeName, 230);
 
-  pdf.text(employeeName, pageWidth / 2, 85, {
+  pdf.text(nameLines, center, 99, {
     align: "center",
-    maxWidth: 235,
+    lineHeightFactor: 1.2,
   });
 
-  // Gold underline
-  pdf.setDrawColor(183, 145, 73);
-  pdf.setLineWidth(0.8);
-  pdf.line(83, 91, 214, 91);
+  const nameBottom = 99 + (nameLines.length - 1) * 12;
 
-  // Completion statement
-  pdf.setTextColor(75, 82, 92);
+  // Elegant underline
+  pdf.setDrawColor(...gold);
+  pdf.setLineWidth(0.9);
+  pdf.line(center - 48, nameBottom + 5, center + 48, nameBottom + 5);
+
+  // --------------------------------------------------
+  // COMPLETION STATEMENT
+  // --------------------------------------------------
+
+  const statementY = nameBottom + 17;
+
+  pdf.setTextColor(...muted);
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(11);
+  pdf.setFontSize(10);
+
   pdf.text(
-    "For successfully completing the cybersecurity training programme",
-    pageWidth / 2,
-    105,
+    "For successfully completing the training programme",
+    center,
+    statementY,
     { align: "center" },
   );
 
-  // Course title
-  pdf.setTextColor(19, 38, 65);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(17);
+  // --------------------------------------------------
+  // COURSE TITLE
+  // --------------------------------------------------
 
-  const courseLines = pdf.splitTextToSize(data.courseTitle, 220);
-  pdf.text(courseLines, pageWidth / 2, 119, {
+  pdf.setTextColor(...navy);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(15);
+
+  const courseLines = pdf.splitTextToSize(data.courseTitle, 215);
+
+  pdf.text(courseLines, center, statementY + 12, {
     align: "center",
+    lineHeightFactor: 1.2,
   });
 
-  // Achievement details
-  const detailsY = 151;
-  const columns = [
+  // --------------------------------------------------
+  // ACHIEVEMENT DETAILS
+  // --------------------------------------------------
+
+  const detailsY = 157;
+
+  const details = [
     {
-      x: 70,
+      x: 75,
       label: "ASSESSMENT SCORE",
       value: `${data.score}%`,
     },
     {
       x: 148.5,
-      label: "PASSING MARK",
-      value: `${data.passingMarks}%`,
-    },
-    {
-      x: 227,
       label: "COMPLETION DATE",
       value: data.completionDate,
     },
   ];
 
-  columns.forEach((item) => {
-    pdf.setTextColor(183, 145, 73);
+  details.forEach((item) => {
+    pdf.setTextColor(...gold);
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8);
-    pdf.text(item.label, item.x, detailsY, { align: "center" });
+    pdf.setFontSize(7);
 
-    pdf.setTextColor(19, 38, 65);
+    pdf.text(item.label, item.x, detailsY, {
+      align: "center",
+      charSpace: 0.8,
+    });
+
+    pdf.setTextColor(...navy);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(12);
-    pdf.text(item.value, item.x, detailsY + 9, { align: "center" });
+
+    pdf.text(item.value, item.x, detailsY + 9, {
+      align: "center",
+    });
   });
 
-  // Footer separator
-  pdf.setDrawColor(210, 204, 193);
-  pdf.setLineWidth(0.4);
-  if (signature) {
-    pdf.addImage(signature, "PNG", 124, 164, 49, 13, undefined, "FAST");
-    pdf.setTextColor(75, 82, 92);
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(7);
-    pdf.text("Authorized signature", pageWidth / 2, 180, { align: "center" });
-  }
-  pdf.line(30, 184, 267, 184);
+  // --------------------------------------------------
+  // FOOTER SEPARATOR
+  // --------------------------------------------------
 
-  // Employee ID
-  pdf.setTextColor(75, 82, 92);
+  pdf.setDrawColor(...lightGold);
+  pdf.setLineWidth(0.5);
+  pdf.line(28, 180, W - 28, 180);
+
+  // --------------------------------------------------
+  // EMPLOYEE AND CERTIFICATE INFORMATION
+  // --------------------------------------------------
+
+  pdf.setTextColor(...muted);
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(8);
-  pdf.text(`Employee ID: ${data.employeeId || "N/A"}`, 30, 190);
+  pdf.setFontSize(7.5);
 
-  // Certificate ID
-  pdf.text(`Certificate ID: ${data.certificateId}`, 30, 196);
+  pdf.text(
+    `EMPLOYEE ID  ${data.employeeId || "N/A"}`,
+    30,
+    190,
+  );
 
-  // Brand footer
-  pdf.setTextColor(19, 38, 65);
+  pdf.text(
+    `CERTIFICATE ID  ${data.certificateId}`,
+    30,
+    196,
+  );
+
+  // --------------------------------------------------
+  // ORGANIZATION SIGNATURE - BOTTOM RIGHT
+  // --------------------------------------------------
+
+  const signatureX = 224;
+  const signatureWidth = 39;
+
+  if (signature) {
+    pdf.addImage(
+      signature,
+      "PNG",
+      signatureX,
+      162,
+      signatureWidth,
+      12,
+      undefined,
+      "FAST",
+    );
+  }
+
+  pdf.setDrawColor(...gold);
+  pdf.setLineWidth(0.45);
+
+  pdf.line(signatureX - 2, 179, signatureX + signatureWidth + 2, 179);
+
+  pdf.setTextColor(...navy);
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(9);
-  pdf.text(data.organizationName || "PHAUSE", 267, 190, { align: "right" });
 
-  pdf.setTextColor(120, 120, 120);
+  pdf.text(
+    data.organizationName || "Authorized Organization",
+    signatureX + signatureWidth / 2,
+    186,
+    {
+      align: "center",
+      maxWidth: 65,
+    },
+  );
+
+  pdf.setTextColor(...muted);
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(7);
-  pdf.text("Security Awareness & Professional Learning", 267, 196, {
-    align: "right",
+
+  pdf.text("Authorized Signatory", signatureX + signatureWidth / 2, 192, {
+    align: "center",
   });
 
-  // PDF metadata
+  // --------------------------------------------------
+  // PDF METADATA
+  // --------------------------------------------------
+
   pdf.setProperties({
     title: `Certificate - ${data.courseTitle}`,
     subject: "Training Course Completion Certificate",
-    author: "Phause",
+    author: data.organizationName || "Phause",
     creator: "Phause Training Platform",
   });
+
+  // --------------------------------------------------
+  // DOWNLOAD
+  // --------------------------------------------------
 
   const safeName = employeeName
     .replace(/[^a-z0-9]+/gi, "-")
