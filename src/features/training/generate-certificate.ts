@@ -350,3 +350,4 @@ export async function generateCertificate(data: CertificateData) {
 
   pdf.save(`Phause-Certificate-${safeName || "Employee"}.pdf`);
 }
+
