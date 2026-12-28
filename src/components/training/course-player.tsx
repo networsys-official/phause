@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Award, CheckCircle2, Clock3, FileText, Image as ImageIcon, LockKeyhole, Play, ShieldCheck, XCircle } from "lucide-react";
@@ -25,6 +25,9 @@ type Props = {
 type Stage = { id: string; title: string; material?: TrainingMaterial; questions: TrainingQuestion[] };
 type AnswerMap = Record<string, number>;
 const AUTH_ENDPOINT = process.env.NEXT_PUBLIC_TRAINING_AUTH_ENDPOINT || "/api/training/authenticate";
+const subscribeToBrowser = () => () => {};
+const getBrowserHostname = () => window.location.hostname;
+const getServerHostname = () => "";
 type CompletionPayload = {
   moduleId: string;
   employeeId: string;
@@ -119,6 +122,11 @@ export function CoursePlayer({ course, access, organizationName, certificateBran
   const [showReloadWarning, setShowReloadWarning] = useState(false);
   const [videoErrorUrl, setVideoErrorUrl] = useState("");
   const allowUnload = useRef(false);
+  const embedParent = useSyncExternalStore(
+    subscribeToBrowser,
+    getBrowserHostname,
+    getServerHostname,
+  );
 
   const stage = stages[stageIndex];
   const questions = stage?.questions || [];
@@ -350,7 +358,7 @@ export function CoursePlayer({ course, access, organizationName, certificateBran
   (!access || completionState === "saved");
   const material = stage?.material;
   const videoEmbed =
-    material?.type === "video" ? getVideoEmbed(material.contentRef) : null;
+    material?.type === "video" ? getVideoEmbed(material.contentRef, embedParent || undefined) : null;
 
   async function downloadCertificate() {
     setCertificateError("");
