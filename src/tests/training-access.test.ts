@@ -42,6 +42,11 @@ const accessPayload = {
       title: "Safety guide",
       questions: [],
       contentRef: "https://media.example/guide.pdf",
+    }, {
+      type: "image",
+      title: "Safety poster",
+      questions: [],
+      contentRef: "https://media.example/poster.png",
     }],
   },
   employee: { id: "employee-1", name: "Sumit", email: "sumit@example.com" },
@@ -72,8 +77,11 @@ describe("token-based training access", () => {
       slug: "workplace-safety",
       attemptUntil: "2026-12-25T23:59:59.999Z",
       questions: [{ id: "final-question-1", question: "Know this?" }],
-      videos: [{ id: "video-1", title: "Emergency training" }],
-      materials: [{ id: "material-1", title: "Safety guide" }],
+      materials: [
+        { id: "material-1", title: "Safety guide", contentRef: "https://media.example/guide.pdf" },
+        { id: "material-2", title: "Safety poster", contentRef: "https://media.example/poster.png" },
+      ],
+      videos: [{ id: "video-1", title: "Emergency training", contentRef: "https://media.example/video.mp4" }],
     });
     expect(result.access.employee).toEqual({ id: "employee-1", name: "Sumit" });
     expect(result.organizationName).toBe("Example Organization");

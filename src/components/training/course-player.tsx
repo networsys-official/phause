@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Award, CheckCircle2, Clock3, FileText, Image as ImageIcon, LockKeyhole, Play, ShieldCheck, XCircle } from "lucide-react";
@@ -9,6 +9,7 @@ import type {
   CertificateBranding,
   TrainingAccessContext,
 } from "@/features/training/training-access";
+import { getVideoEmbed } from "@/features/docs/docs-types";
 import "./course-player.css";
 import Logo from "../../../public/logo/phause-logo.png"
 import Image from "next/image";
@@ -110,12 +111,14 @@ export function CoursePlayer({ course, access, organizationName, certificateBran
   const [remaining, setRemaining] = useState(course.completionTime * 60);
   const [attemptsUsed, setAttemptsUsed] = useState(0);
   const [certificateName, setCertificateName] = useState("");
-  const [showCertificate, setShowCertificate] = useState(false);
   const [completionState, setCompletionState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [completionError, setCompletionError] = useState("");
   const [certificateError, setCertificateError] = useState("");
   const [completionPayload, setCompletionPayload] = useState<CompletionPayload | null>(null);
   const [certificateId, setCertificateId] = useState("");
+  const [showReloadWarning, setShowReloadWarning] = useState(false);
+  const [videoErrorUrl, setVideoErrorUrl] = useState("");
+  const allowUnload = useRef(false);
 
   const stage = stages[stageIndex];
   const questions = stage?.questions || [];
@@ -130,7 +133,43 @@ export function CoursePlayer({ course, access, organizationName, certificateBran
   const deadlinePassed = deadlineRemaining === 0;
 
   const isExpired = authenticated && remaining === 0;
-const displayPhase = isExpired ? "expired" : phase;
+  const displayPhase = isExpired ? "expired" : phase;
+
+  useEffect(() => {
+    const navigation = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+
+    if (navigation?.type === "reload") {
+      allowUnload.current = true;
+      window.location.replace("/");
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      const refreshShortcut =
+        event.key === "F5" ||
+        ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "r");
+      if (!refreshShortcut) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      setShowReloadWarning(true);
+    }
+
+    function warnBeforeUnload(event: BeforeUnloadEvent) {
+      if (allowUnload.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+
+    window.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("beforeunload", warnBeforeUnload);
+    };
+  }, []);
 
  useEffect(() => {
   if (!authenticated || phase === "result" || phase === "certificate" || phase === "expired") {
@@ -216,7 +255,6 @@ const displayPhase = isExpired ? "expired" : phase;
     setPhase("result");
     setAttemptsUsed((count) => count + 1);
     if (finalScore >= course.passingMarks) {
-      setShowCertificate(true);
       setCertificateError("");
       if (!access) {
         setCertificateId(
@@ -298,9 +336,9 @@ const displayPhase = isExpired ? "expired" : phase;
   }
 
   function retry() {
-    if (attemptsLeft <= 0 || deadlinePassed) return;
+    if (passed || attemptsLeft <= 0 || deadlinePassed) return;
     setStageIndex(0); setQuestionIndex(0); setAnswers({}); setSelected(null);
-    setRemaining(course.completionTime * 60); setPhase("material"); setShowCertificate(false); setCertificateName("");
+    setRemaining(course.completionTime * 60); setPhase("material"); setCertificateName("");
     setCompletionState("idle"); setCompletionError(""); setCompletionPayload(null);
     setCertificateId("");
   }
@@ -311,6 +349,8 @@ const displayPhase = isExpired ? "expired" : phase;
   Boolean(certificateId) &&
   (!access || completionState === "saved");
   const material = stage?.material;
+  const videoEmbed =
+    material?.type === "video" ? getVideoEmbed(material.contentRef) : null;
 
   async function downloadCertificate() {
     setCertificateError("");
@@ -335,12 +375,17 @@ const displayPhase = isExpired ? "expired" : phase;
     }
   }
 
+  function returnHome() {
+    allowUnload.current = true;
+    window.location.replace("/");
+  }
+
   return (
     <main className="training-shell">
       <div className="training-orb training-orb--one" />
       <div className="training-orb training-orb--two" />
       <header className="training-topbar">
-        <Link className="training-brand" href="/" aria-label="Phause home"><span className="training-brand__mark"><Image src={Logo} alt="Phause logo" width={20} height={20} className="h-5 w-5 object-contain" /></span></Link>
+        <Link className="training-brand" href="/" aria-label="Phause home" onClick={(event) => { event.preventDefault(); returnHome(); }}><span className="training-brand__mark"><Image src={Logo} alt="Phause logo" width={20} height={20} className="h-5 w-5 object-contain" /></span></Link>
         <div className="training-topbar__center"><span className="training-live-dot" />SECURITY AWARENESS ACADEMY</div>
         <div className="training-topbar__right">
           {authenticated && <Countdown seconds={remaining} />}
@@ -370,7 +415,16 @@ const displayPhase = isExpired ? "expired" : phase;
             {displayPhase === "material" && stage && (
               <motion.div key={`material-${stage.id}`} className="training-step" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
                 <div className="training-step-heading"><div><span className="training-step-label"><Play size={13} /> LEARNING MATERIAL</span><h2>{stage.title}</h2><p>Review this material carefully. Complete its knowledge check to continue.</p></div><span className="training-material-type">{material?.type || "Assessment"}</span></div>
-                {material?.type === "video" && material.contentRef && <div className="training-video-frame"><video key={material.contentRef} className="training-video" controls playsInline preload="metadata"><source src={material.contentRef} />Your browser does not support video playback.</video></div>}
+                {material?.type === "video" && material.contentRef && <div className="training-video-frame">
+                  {videoEmbed?.kind === "iframe" && <>
+                    <iframe title={material.title} src={videoEmbed.src} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+                    <a className="training-video-open" href={material.contentRef} target="_blank" rel="noreferrer">Open original video ↗</a>
+                  </>}
+                  {videoEmbed?.kind === "file" && (videoErrorUrl === material.contentRef
+                    ? <p className="training-media-error" role="status">This video file could not be played here. <a href={material.contentRef} target="_blank" rel="noreferrer">Open video in a new tab</a>.</p>
+                    : <video key={material.contentRef} className="training-video" controls playsInline preload="metadata" onError={() => setVideoErrorUrl(material.contentRef)} onCanPlay={() => setVideoErrorUrl("")}><source src={videoEmbed.src} />Your browser does not support video playback.</video>)}
+                  {(!videoEmbed || videoEmbed.kind === "link") && <div className="training-video-link"><p>This video host cannot be embedded in the course.</p><a href={videoEmbed?.src ?? material.contentRef} target="_blank" rel="noreferrer">Open video ↗</a></div>}
+                </div>}
                 {material?.type === "pdf" && material.contentRef && <div className="training-document-viewer"><div className="training-document-toolbar"><FileText size={18} /><span>{material.title}</span><a href={material.contentRef} target="_blank" rel="noreferrer">Open PDF ↗</a></div><iframe title={material.title} src={`${material.contentRef}#toolbar=1&navpanes=0`} /></div>}
                 {material?.type === "image" && material.contentRef && <div className="training-image-viewer"><img src={material.contentRef} alt={material.title} /><span><ImageIcon size={15} /> {material.title}</span></div>}
                 {material && !material.contentRef && <div className="training-question-card"><h3>{material.title}</h3><p>This learning material is currently unavailable.</p></div>}
@@ -385,7 +439,7 @@ const displayPhase = isExpired ? "expired" : phase;
                 <div className="training-actions training-actions--between"><button className="training-button training-button--quiet" disabled={!authenticated} onClick={() => setPhase("material")}><ArrowLeft size={16} /> Back to material</button><button className="training-button training-button--primary" disabled={!authenticated || selected === null} onClick={submitAnswer}>Submit answer <ArrowRight size={17} /></button></div>
               </motion.div>
             )}
-            {displayPhase === "result" && <motion.div key="result" className="training-step training-result" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}><div className={`training-result-icon ${passed ? "is-correct" : "is-incorrect"}`}>{passed ? <CheckCircle2 size={32} /> : <XCircle size={32} />}</div><span className="training-step-label">TRAINING RESULT</span><h2>{passed ? "Training completed successfully" : "You did not reach the passing mark"}</h2><p className="training-result-copy">Your score is <b>{score}%</b>. The required passing mark is {course.passingMarks}%.</p>{access && <div className={`training-completion-status is-${completionState}`} role="status" aria-live="polite">{completionState === "saving" && "Saving your completion…"}            {completionState === "saved" && "Your training result has been recorded."}{completionState === "failed" && <>Unable to save completion: {completionError} <button type="button" onClick={() => completionPayload && void saveCompletion(completionPayload)}>Retry</button></>}</div>}<div className="training-result-summary"><span>Correct answers</span><strong>{correctCount} / {allQuestions.length}</strong></div>{passed && <div className="training-certificate-form"><label htmlFor="certificate-name">Name for your certificate</label><input id="certificate-name" value={certificateName} onChange={(event) => setCertificateName(event.target.value)} placeholder="Enter your full name" /><button
+            {displayPhase === "result" && <motion.div key="result" className="training-step training-result" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}><div className={`training-result-icon ${passed ? "is-correct" : "is-incorrect"}`}>{passed ? <CheckCircle2 size={32} /> : <XCircle size={32} />}</div><span className="training-step-label">TRAINING RESULT</span><h2>{passed ? "Training completed successfully" : "You did not reach the passing mark"}</h2><p className="training-result-copy">Your score is <b>{score}%</b>. The required passing mark is {course.passingMarks}%.</p>{access && <div className={`training-completion-status is-${completionState}`} role="status" aria-live="polite">{completionState === "saving" && "Saving your completion…"}            {completionState === "saved" && "Your training result has been recorded."}{completionState === "failed" && <>Unable to save completion: {completionError} <button type="button" onClick={() => completionPayload && void saveCompletion(completionPayload)}>Retry saving</button></>}</div>}<div className="training-result-summary"><span>Correct answers</span><strong>{correctCount} / {allQuestions.length}</strong></div>{passed && <div className="training-certificate-form"><label htmlFor="certificate-name">Name for your certificate</label><input id="certificate-name" value={certificateName} onChange={(event) => setCertificateName(event.target.value)} placeholder="Enter your full name" /><button
   type="button"
   className="training-button training-button--primary"
   disabled={!canDownloadCertificate}
@@ -402,7 +456,8 @@ const displayPhase = isExpired ? "expired" : phase;
     Your certificate will be available once your course completion
     has been successfully recorded.
   </p>
-)}<button className="training-button training-button--primary" disabled={attemptsLeft <= 0 || deadlinePassed} onClick={retry}>{attemptsLeft > 0 ? `Try again (${attemptsLeft} left)` : "No attempts remaining"}<ArrowRight size={17} /></button></div>}</motion.div>}
+)}
+</div>}{!passed && <button className="training-button training-button--primary" disabled={attemptsLeft <= 0 || deadlinePassed} onClick={retry}>{attemptsLeft > 0 ? `Try again (${attemptsLeft} left)` : "No attempts remaining"}<ArrowRight size={17} /></button>}</motion.div>}
             {displayPhase === "expired" && <motion.div key="expired" className="training-step training-result" initial={{ opacity: 0 }} animate={{ opacity: 1 }}><div className="training-result-icon is-incorrect"><Clock3 size={32} /></div><h2>Time is up</h2><p className="training-result-copy">Your training time has expired. Your answers have been locked.</p></motion.div>}
           </AnimatePresence>
         </section>
@@ -410,6 +465,7 @@ const displayPhase = isExpired ? "expired" : phase;
       </div>
 
       {!authenticated && <div className="training-auth-backdrop"><section className="training-auth-modal" role="dialog" aria-modal="true" aria-labelledby="training-auth-title"><div className="training-auth-icon"><LockKeyhole size={23} /></div><span className="training-step-label">IDENTITY VERIFICATION</span><h2 id="training-auth-title">Verify your work email</h2><p>Enter your registered company email address to unlock this training. The course remains locked until your identity is verified.</p><form onSubmit={authenticate}><label htmlFor="training-email">Work email address</label><input id="training-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" /><button className="training-button training-button--primary" type="submit" disabled={authBusy || !email.trim() || deadlinePassed}>{deadlinePassed ? "Training deadline passed" : authBusy ? "Verifying…" : "Verify and start training"}<ArrowRight size={17} /></button>{authError && <p className="training-auth-error" role="alert">{authError}</p>}</form><div className="training-auth-footnote"><ShieldCheck size={15} /> Secure access · {employeeId ? `Employee ${employeeId}` : "Registered employees only"}</div></section></div>}
+      {showReloadWarning && <div className="training-reload-backdrop"><section className="training-reload-modal" role="alertdialog" aria-modal="true" aria-labelledby="training-reload-title" aria-describedby="training-reload-description"><div className="training-reload-icon"><XCircle size={23} /></div><span className="training-reload-kicker">TEST IN PROGRESS</span><h2 id="training-reload-title">Leave this assessment?</h2><p id="training-reload-description">Refreshing will end this test. If you continue, you will be returned to the home page and this attempt will not be resumed.</p><div className="training-reload-actions"><button type="button" className="training-button training-button--quiet" onClick={() => setShowReloadWarning(false)}>Stay on test</button><button type="button" className="training-button training-button--danger" onClick={returnHome}>Leave test and go home</button></div></section></div>}
     </main>
   );
 }

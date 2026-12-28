@@ -113,14 +113,21 @@ export async function generateCertificate(data: CertificateData) {
   // --------------------------------------------------
 
   if (logo) {
-    const logoWidth = 42;
-    const logoHeight = 19;
+    const logoBoxWidth = 42;
+    const logoBoxHeight = 19;
+    const logoProperties = pdf.getImageProperties(logo);
+    const logoScale = Math.min(
+      logoBoxWidth / logoProperties.width,
+      logoBoxHeight / logoProperties.height,
+    );
+    const logoWidth = logoProperties.width * logoScale;
+    const logoHeight = logoProperties.height * logoScale;
 
     pdf.addImage(
       logo,
       "PNG",
       center - logoWidth / 2,
-      25,
+      25 + (logoBoxHeight - logoHeight) / 2,
       logoWidth,
       logoHeight,
       undefined,
