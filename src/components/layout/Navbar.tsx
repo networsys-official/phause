@@ -63,6 +63,8 @@ export default function Navbar({
     : pathname === href || pathname.startsWith(`${href}/`);
   const topLevelLinks = navLinks.filter((link) => !link.parentId || !navLinks.some((candidate) => candidate.id === link.parentId));
   const childrenFor = (link: NavbarLink) => link.id ? navLinks.filter((candidate) => candidate.parentId === link.id) : [];
+  // Two menu items can open the same page, so only the first match is highlighted.
+  const activeLink = topLevelLinks.find((link) => isActiveRoute(link.href) || childrenFor(link).some((child) => isActiveRoute(child.href)));
   const linkKey = (link: NavbarLink, index: number) => link.id ?? `${link.label}-${link.href}-${index}`;
 
   useEffect(() => {
@@ -207,7 +209,7 @@ export default function Navbar({
             {topLevelLinks.map((link, i) => {
               const children = childrenFor(link);
               const key = linkKey(link, i);
-              const active = isActiveRoute(link.href) || children.some((child) => isActiveRoute(child.href));
+              const active = link === activeLink;
               const dropdownId = `navbar-dropdown-${i}`;
               return (
               <motion.div
@@ -340,7 +342,7 @@ export default function Navbar({
                 {topLevelLinks.map((link, index) => {
                   const children = childrenFor(link);
                   const key = linkKey(link, index);
-                  const active = isActiveRoute(link.href) || children.some((child) => isActiveRoute(child.href));
+                  const active = link === activeLink;
                   return (
                     <div key={key} className="space-y-2">
                       <div className="flex items-center justify-between gap-3">

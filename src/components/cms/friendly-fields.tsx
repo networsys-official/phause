@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const LABELS: Record<string, string> = {
   closingNote: "Closing note",
@@ -163,7 +163,7 @@ export function FriendlyField({ name, value, onChange, wide }: { name: string; v
 }
 
 export function FriendlyItemFields({ item, onChange }: { item: Record<string, unknown>; onChange: (patch: Record<string, unknown>) => void }) {
-  const entries = Object.entries(item).filter(([k]) => !isHidden(k));
+  const entries = Object.entries(item).filter(([k]) => !isHidden(k) && k !== "customFields");
   const main = entries.filter(([k, v]) => ALWAYS_SHOWN.has(k) || !isEmpty(v));
   const extra = entries.filter(([k, v]) => !ALWAYS_SHOWN.has(k) && isEmpty(v));
   return (
@@ -171,14 +171,73 @@ export function FriendlyItemFields({ item, onChange }: { item: Record<string, un
       <div className="grid gap-3 md:grid-cols-2">
         {main.map(([k, v]) => <FriendlyField key={k} name={k} value={v} onChange={(next) => onChange({ [k]: next })} />)}
       </div>
-      {extra.length > 0 ? (
-        <details className="text-sm text-slate-400">
-          <summary className="cursor-pointer">More options</summary>
-          <div className="mt-3 grid gap-3 md:grid-cols-2">
-            {extra.map(([k, v]) => <FriendlyField key={k} name={k} value={v} onChange={(next) => onChange({ [k]: next })} />)}
+      <details className="text-sm text-slate-400">
+        <summary className="cursor-pointer">More options</summary>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {extra.map(([k, v]) => <FriendlyField key={k} name={k} value={v} onChange={(next) => onChange({ [k]: next })} />)}
+        </div>
+        <div className="mt-4">
+          <p className="mb-2 font-semibold text-white">Add your own fields</p>
+          <CustomFieldsEditor value={item.customFields} onChange={(customFields) => onChange({ customFields })} />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+type CustomField = { label: string; value: string; show?: string; where?: string };
+
+export function CustomFieldsEditor({ value, onChange, placement = false }: { value: unknown; onChange: (next: CustomField[]) => void; placement?: boolean }) {
+  const fields = Array.isArray(value) ? (value as CustomField[]) : [];
+  // Fields being named or renamed. Everything else looks like a normal CMS field.
+  const [editing, setEditing] = useState<number[]>([]);
+  useEffect(() => {
+    const done = () => setEditing([]);
+    window.addEventListener("cms-saved", done);
+    return () => window.removeEventListener("cms-saved", done);
+  }, []);
+  const edit = (at: number, patch: Partial<CustomField>) => onChange(fields.map((field, i) => (i === at ? { ...field, ...patch } : field)));
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {fields.map((field, at) => {
+        const naming = editing.includes(at) || !field.label;
+        const long = field.value.length > 70 || field.value.includes("\n");
+        return (
+          <div key={at} className={long ? "md:col-span-2" : ""}>
+            {naming ? (
+              <input aria-label="Field name" placeholder="Field name, e.g. Duration" value={field.label} onFocus={() => setEditing((current) => (current.includes(at) ? current : [...current, at]))} onChange={(event) => edit(at, { label: event.target.value })} className={inputCls} />
+            ) : (
+              <span className="text-sm text-slate-300">{field.label}</span>
+            )}
+            {long ? (
+              <textarea aria-label={field.label || "Field value"} rows={3} value={field.value} onChange={(event) => edit(at, { value: event.target.value })} className={inputCls} />
+            ) : (
+              <input aria-label={field.label || "Field value"} placeholder="Value" value={field.value} onChange={(event) => edit(at, { value: event.target.value })} className={inputCls} />
+            )}
+            {placement ? (
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <label className="text-xs text-slate-400">Show as
+                  <select value={field.show ?? "bullet"} onChange={(event) => edit(at, { show: event.target.value })} className={inputCls}>
+                    <option value="bullet">Bullet point</option>
+                    <option value="card">Card</option>
+                    <option value="text">Paragraph</option>
+                    <option value="stat">Small stat</option>
+                  </select>
+                </label>
+                <label className="text-xs text-slate-400">Where
+                  <select value={field.where ?? "bottom"} onChange={(event) => edit(at, { where: event.target.value })} className={inputCls}>
+                    <option value="bottom">End of the section</option>
+                    <option value="top">Under the heading</option>
+                  </select>
+                </label>
+              </div>
+            ) : null}
           </div>
-        </details>
-      ) : null}
+        );
+      })}
+      <div className="md:col-span-2">
+        <button type="button" onClick={() => { setEditing((current) => [...current, fields.length]); onChange([...fields, { label: "", value: "" }]); }} className="rounded border border-cyan-400/40 px-3 py-1 text-sm text-cyan-200">+ Add field</button>
+      </div>
     </div>
   );
 }

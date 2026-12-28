@@ -11,7 +11,12 @@ import {
   Workflow, Milestone, Flag,
 } from "lucide-react";
 
-import { getBlockProp } from "@/features/cms/page-builder";
+import { CustomSectionView } from "@/features/cms/custom-content";
+import { FieldSlot, FieldSlots } from "@/features/cms/field-slots";
+
+type Heading = { tag: string; title: string; subtitle: string };
+type Card = { icon: React.ElementType; title: string; desc: string };
+export type AboutBlock = { id: string; type: string; props: unknown };
 
 /* ══════════════════ ANIMATED BACKGROUNDS ══════════════════ */
 function GridBackground() {
@@ -65,39 +70,18 @@ function ParticleField() {
 }
 
 /* ══════════════════ SECTION HEADING ══════════════════ */
-function SectionHeading({
-  tag, title, subtitle,
-}: { tag: string; title: React.ReactNode; subtitle?: string }) {
+function SectionHeading({ tag, title, subtitle }: Heading) {
+  if (!tag && !title && !subtitle) return <FieldSlot at="top" />;
   return (
     <div className="text-center max-w-3xl mx-auto mb-16">
-      <motion.span
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        className="inline-block px-4 py-1.5 rounded-full text-xs font-semibold tracking-widest uppercase bg-phause-cyan/10 text-phause-cyan border border-phause-cyan/20 mb-4"
-      >
-        {tag}
-      </motion.span>
-      <motion.h2
-        initial={{ opacity: 0, y: 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ delay: 0.1 }}
-        className="text-3xl md:text-5xl font-extrabold mb-4 leading-tight"
-      >
-        {title}
-      </motion.h2>
-      {subtitle && (
-        <motion.p
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.2 }}
-          className="text-slate-400 text-lg"
-        >
-          {subtitle}
-        </motion.p>
-      )}
+      {tag ? (
+        <span className="inline-block px-4 py-1.5 rounded-full text-xs font-semibold tracking-widest uppercase bg-phause-cyan/10 text-phause-cyan border border-phause-cyan/20 mb-4">
+          {tag}
+        </span>
+      ) : null}
+      {title ? <h2 className="text-3xl md:text-5xl font-extrabold mb-4 leading-tight">{title}</h2> : null}
+      {subtitle ? <p className="whitespace-pre-line text-slate-400 text-lg">{subtitle}</p> : null}
+      <FieldSlot at="top" />
     </div>
   );
 }
@@ -112,14 +96,14 @@ function PageHero({ eyebrow, title, description }: { eyebrow: string; title: str
       <GridBackground />
       <ParticleField />
       <motion.div style={{ y }} className="relative z-10 max-w-4xl mx-auto px-6 text-center">
-        <motion.div
+        {eyebrow ? (<motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.6 }}
           className="inline-flex items-center gap-2 px-5 py-2 rounded-full glass text-sm text-phause-cyan mb-8"
         >
           <Milestone className="w-4 h-4" /> {eyebrow}
-        </motion.div>
+        </motion.div>) : null}
         <motion.h1
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
@@ -136,6 +120,7 @@ function PageHero({ eyebrow, title, description }: { eyebrow: string; title: str
         >
           {description}
         </motion.p>
+        <FieldSlot at="bottom" />
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -155,115 +140,36 @@ function PageHero({ eyebrow, title, description }: { eyebrow: string; title: str
 }
 
 /* ══════════════════ ABOUT US ══════════════════ */
-function AboutUs({
-  tag = "About Us",
-  title = "About us",
-  description = "Building the next chapter of secure digital operations.",
-  secondaryDescription = "Our approach keeps security practical, transparent and resilient.",
-  items = [
-    { icon: Award, label: "Enterprise-grade" },
-    { icon: Users, label: "Trusted by teams" },
-    { icon: Globe, label: "Globally monitored" },
-    { icon: Cpu, label: "Secure by design" },
-  ],
-}: {
-  tag?: string;
-  title?: string;
-  description?: string;
-  secondaryDescription?: string;
-  items?: Array<{ icon: React.ElementType; label: string }>;
-}) {
+function TextSection({ tag, title, paragraphs }: { tag: string; title: string; paragraphs: string[] }) {
   return (
-    <section className="relative py-28 overflow-hidden">
-      <div className="absolute top-0 left-1/3 w-[500px] h-[500px] rounded-full bg-phause-cyan/8 blur-[150px]" />
-      <div className="max-w-7xl mx-auto px-6 grid lg:grid-cols-5 gap-16 items-start">
-        {/* Text column */}
-        <motion.div
-          initial={{ opacity: 0, x: -60 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="lg:col-span-3"
-        >
+    <section className="relative py-20 overflow-hidden">
+      <div className="max-w-5xl mx-auto px-6">
+        {tag ? (
           <span className="inline-block px-4 py-1.5 rounded-full text-xs font-semibold tracking-widest uppercase bg-phause-cyan/10 text-phause-cyan border border-phause-cyan/20 mb-5">
             {tag}
           </span>
-          <h2 className="text-3xl md:text-5xl font-extrabold mb-8 leading-tight">
-            {title}
-          </h2>
-
-          <div className="space-y-6 text-slate-400 leading-relaxed text-[1.05rem]">
-            <p>{description}</p>
-            <p>{secondaryDescription}</p>
-          </div>
-
-          <div className="flex flex-wrap gap-4 mt-10">
-            {items.map((badge, i) => {
-              const Icon = badge.icon;
-              return (
-                <motion.span
-                  key={`${badge.label}-${i}`}
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  whileInView={{ opacity: 1, scale: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.08 }}
-                  whileHover={{ scale: 1.08, y: -3 }}
-                  className="px-4 py-2 rounded-xl glass text-sm font-semibold text-phause-cyan cursor-default"
-                >
-                  <span className="inline-flex items-center gap-2"><Icon className="w-4 h-4" /> {badge.label}</span>
-                </motion.span>
-              );
-            })}
-          </div>
-        </motion.div>
+        ) : null}
+        {title ? <h2 className="text-3xl md:text-5xl font-extrabold mb-8 leading-tight">{title}</h2> : null}
+        <FieldSlot at="top" />
+        <div className="space-y-6 text-slate-400 leading-relaxed text-[1.05rem]">
+          {paragraphs.map((paragraph, i) => (
+            <p key={i} className="whitespace-pre-line">{paragraph}</p>
+          ))}
+        </div>
+        <FieldSlot at="bottom" />
       </div>
     </section>
   );
 }
 
 /* ══════════════════ WHAT WE DO ══════════════════ */
-function WhatWeDo({ items = [
-  {
-    icon: Shield,
-    title: "Continuous Threat Detection & Hunting",
-    desc: "Our distributed detection mesh monitors packets, processes, APIs, and identities in real time across every environment.",
-  },
-  {
-    icon: Zap,
-    title: "Automated Incident Response",
-    desc: "When a critical threat is detected, we execute a pre-authorized response playbook in under 50 milliseconds.",
-  },
-  {
-    icon: Cloud,
-    title: "Cloud Security Posture Management",
-    desc: "We continuously audit AWS, Azure, and GCP environments against CIS and vendor-specific benchmarks.",
-  },
-  {
-    icon: Code2,
-    title: "Application & API Security Testing",
-    desc: "We embed security into your software development lifecycle using static and dynamic analysis on every commit.",
-  },
-  {
-    icon: Users,
-    title: "Responsible Programme Administration",
-    desc: "Organise authorised simulations and follow-up learning through a clear, practical programme workflow.",
-  },
-  {
-    icon: Award,
-    title: "Compliance & Governance Automation",
-    desc: "Our content and programme guidance are designed around responsible phishing-awareness operations; publish certifications only after verification.",
-  },
-] }: { items?: Array<{ icon: React.ElementType; title: string; desc: string }> }) {
+function WhatWeDo({ items, heading }: { items: Card[]; heading: Heading }) {
 
   return (
     <section className="relative py-28 overflow-hidden">
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-phause-cyan/[0.03] to-transparent" />
       <div className="max-w-7xl mx-auto px-6">
-        <SectionHeading
-          tag="What We Do"
-          title={<>Six disciplines. <span className="text-gradient">One platform.</span></>}
-          subtitle="Everything below ships as part of a single unified deployment — no bolt-ons, no integration projects, no vendor finger-pointing."
-        />
+        <SectionHeading {...heading} />
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
           {items.map((item, i) => (
             <motion.div
@@ -288,44 +194,20 @@ function WhatWeDo({ items = [
             </motion.div>
           ))}
         </div>
+        <FieldSlot at="bottom" />
       </div>
     </section>
   );
 }
 
 /* ══════════════════ WHY CHOOSE US ══════════════════ */
-function WhyChooseUs({ reasons = [
-    {
-      icon: Eye,
-      title: "Purposeful Practice",
-      desc: "Phishing simulations should support a clear learning objective and appropriate organisational authorisation.",
-    },
-    {
-      icon: Cpu,
-      title: "Context for Campaign Activity",
-      desc: "Interaction events and campaign metrics should be interpreted carefully rather than treated as a complete measure of employee knowledge.",
-    },
-    {
-      icon: Users,
-      title: "Constructive Follow-Through",
-      desc: "Campaign findings should guide relevant awareness activity, training and future programme improvements.",
-    },
-    {
-      icon: Lock,
-      title: "Responsible Use",
-      desc: "Employee-level results should be handled confidentially and used to support improvement, not embarrassment.",
-    },
-  ] }: { reasons?: Array<{ icon: React.ElementType; title: string; desc: string }> }) {
+function WhyChooseUs({ reasons, heading }: { reasons: Card[]; heading: Heading }) {
 
   return (
     <section className="relative py-28 overflow-hidden">
       <div className="absolute right-0 top-1/4 w-[450px] h-[450px] rounded-full bg-cyan-500/8 blur-[140px]" />
       <div className="max-w-7xl mx-auto px-6">
-        <SectionHeading
-          tag="Why Choose Us"
-          title={<>Six reasons teams <span className="text-gradient">never leave</span></>}
-          subtitle="We don't win clients with discounts. We keep them with outcomes."
-        />
+        <SectionHeading {...heading} />
         <div className="grid md:grid-cols-2 gap-8">
           {reasons.map((r, i) => (
             <motion.div
@@ -350,43 +232,19 @@ function WhyChooseUs({ reasons = [
             </motion.div>
           ))}
         </div>
+        <FieldSlot at="bottom" />
       </div>
     </section>
   );
 }
 
 /* ══════════════════ OUR COMMITMENT ══════════════════ */
-function OurCommitment({ commitments = [
-    {
-      icon: Target,
-      title: "To Our Clients",
-      desc: "We commit to honest risk assessments, transparent pricing and a contractual SLA we have never breached.",
-    },
-    {
-      icon: Users,
-      title: "To Our Team",
-      desc: "We commit to sustainable careers, sensible on-call rotations and protected learning time for every engineer.",
-    },
-    {
-      icon: Globe,
-      title: "To the Security Community",
-      desc: "We commit to making the internet safer, not just for our paying clients, through open research and reusable detection rules.",
-    },
-    {
-      icon: Lightbulb,
-      title: "To the Future",
-      desc: "We commit to anticipating the next decade of threats, including post-quantum cryptography and AI-driven attack vectors.",
-    },
-  ] }: { commitments?: Array<{ icon: React.ElementType; title: string; desc: string }> }) {
+function OurCommitment({ commitments, heading }: { commitments: Card[]; heading: Heading }) {
 
   return (
     <section className="relative py-28">
       <div className="max-w-7xl mx-auto px-6">
-        <SectionHeading
-          tag="Our Commitment"
-          title={<>Promises we put <span className="text-gradient">in writing</span></>}
-          subtitle="Values on a slide deck mean nothing. Here's what we're contractually, culturally, and personally committed to."
-        />
+        <SectionHeading {...heading} />
         <div className="grid md:grid-cols-2 gap-8">
           {commitments.map((c, i) => (
             <motion.div
@@ -409,13 +267,14 @@ function OurCommitment({ commitments = [
             </motion.div>
           ))}
         </div>
+        <FieldSlot at="bottom" />
       </div>
     </section>
   );
 }
 
 /* ══════════════════ TESTIMONIALS ══════════════════ */
-function Testimonials({ testimonials = [] }: { testimonials?: Array<{ name: string; role: string; text: string; stars: number }> }) {
+function Testimonials({ testimonials, heading }: { testimonials: Array<{ name: string; role: string; text: string; stars: number }>; heading: Heading }) {
   if (testimonials.length === 0) return null;
   const doubled = [...testimonials, ...testimonials];
 
@@ -423,11 +282,7 @@ function Testimonials({ testimonials = [] }: { testimonials?: Array<{ name: stri
     <section className="relative py-28 overflow-hidden">
       <div className="absolute right-1/4 top-0 w-[400px] h-[400px] rounded-full bg-phause-cyan/8 blur-[130px]" />
       <div className="max-w-7xl mx-auto px-6 mb-14">
-        <SectionHeading
-          tag="Testimonials"
-          title={<>Relationships measured <span className="text-gradient">in years</span></>}
-          subtitle="Our average client tenure is 4.2 years. Here's why they stay."
-        />
+        <SectionHeading {...heading} />
       </div>
       <div className="relative">
         <div className="absolute left-0 top-0 bottom-0 w-32 bg-gradient-to-r from-phause-dark to-transparent z-10 pointer-events-none" />
@@ -467,7 +322,7 @@ function Testimonials({ testimonials = [] }: { testimonials?: Array<{ name: stri
 }
 
 /* ══════════════════ JOURNEY TIMELINE ══════════════════ */
-function JourneyTimeline({ milestones = [] }: { milestones?: Array<{ year: string; title: string; icon: React.ElementType; desc: string }> }) {
+function JourneyTimeline({ milestones, heading }: { milestones: Array<{ year: string; title: string; icon: React.ElementType; desc: string }>; heading: Heading }) {
   const [activeYear, setActiveYear] = useState(0);
   if (milestones.length === 0) return null;
 
@@ -475,17 +330,13 @@ function JourneyTimeline({ milestones = [] }: { milestones?: Array<{ year: strin
     <section className="relative py-28 overflow-hidden">
       <div className="absolute left-1/2 top-0 w-[600px] h-[500px] rounded-full bg-phause-teal/8 blur-[160px] -translate-x-1/2" />
       <div className="max-w-5xl mx-auto px-6">
-        <SectionHeading
-          tag="Our Journey So Far"
-          title={<>Eight years. <span className="text-gradient">One obsession.</span></>}
-          subtitle="From a rented garage to a global defense grid — every chapter written with our clients."
-        />
+        <SectionHeading {...heading} />
 
         {/* Year selector pills */}
         <div className="flex flex-wrap justify-center gap-3 mb-16">
           {milestones.map((m, i) => (
             <motion.button
-              key={m.year}
+              key={i}
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
@@ -510,7 +361,7 @@ function JourneyTimeline({ milestones = [] }: { milestones?: Array<{ year: strin
           <div className="space-y-16">
             {milestones.map((m, i) => (
               <motion.div
-                key={m.year}
+                key={i}
                 initial={{ opacity: 0, y: 50 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-80px" }}
@@ -560,7 +411,7 @@ function JourneyTimeline({ milestones = [] }: { milestones?: Array<{ year: strin
 }
 
 /* ══════════════════ CTA BANNER ══════════════════ */
-function CTABanner() {
+function CTABanner({ title, description, buttons }: { title: string; description: string; buttons: Array<{ label: string; href: string }> }) {
   return (
     <section className="relative py-20">
       <div className="max-w-5xl mx-auto px-6">
@@ -573,20 +424,23 @@ function CTABanner() {
           <div className="absolute inset-0 bg-gradient-to-br from-phause-cyan/20 via-phause-teal/10 to-transparent" />
           <div className="absolute inset-0 glass" />
           <div className="relative z-10">
-            <h2 className="text-3xl md:text-5xl font-extrabold mb-5">
-              The next chapter could be <span className="text-gradient">yours</span>
-            </h2>
-            <p className="text-slate-400 text-lg max-w-xl mx-auto mb-8">
-              Explore how Phause can support a more consistent, responsible phishing-awareness programme.
-            </p>
-            <motion.a
-              href="/#register"
-              whileHover={{ scale: 1.08 }}
-              whileTap={{ scale: 0.95 }}
-              className="inline-flex items-center gap-2 px-10 py-4 rounded-full bg-gradient-to-r from-phause-cyan to-phause-teal text-phause-dark font-bold text-lg shadow-[0_0_50px_rgba(0,216,201,0.5)]"
-            >
-              Create an Account <ArrowRight className="w-5 h-5" />
-            </motion.a>
+            {title ? <h2 className="text-3xl md:text-5xl font-extrabold mb-5">{title}</h2> : null}
+            <FieldSlot at="top" />
+            {description ? <p className="whitespace-pre-line text-slate-400 text-lg max-w-xl mx-auto mb-8">{description}</p> : null}
+            <div className="flex flex-wrap justify-center gap-4">
+              {buttons.map((button, index) => (
+                <a
+                  key={index}
+                  href={button.href}
+                  className={index === 0
+                    ? "inline-flex items-center gap-2 px-10 py-4 rounded-full bg-gradient-to-r from-phause-cyan to-phause-teal text-phause-dark font-bold text-lg shadow-[0_0_50px_rgba(0,216,201,0.5)]"
+                    : "inline-flex items-center gap-2 px-10 py-4 rounded-full glass font-semibold text-lg"}
+                >
+                  {button.label} <ArrowRight className="w-5 h-5" />
+                </a>
+              ))}
+            </div>
+            <FieldSlot at="bottom" />
           </div>
         </motion.div>
       </div>
@@ -595,131 +449,110 @@ function CTABanner() {
 }
 
 /* ══════════════════ PAGE ══════════════════ */
-export default function AboutPage() {
-  const [page, setPage] = useState<Record<string, unknown> | null>(null);
-  const [cmsTestimonials, setCmsTestimonials] = useState<Array<Record<string, unknown>>>([]);
+// Nothing on this page is written here: every word comes from the CMS.
+type Props = Record<string, unknown>;
+type Testimonial = { name: string; role: string; text: string; stars: number };
 
-  useEffect(() => {
-    fetch("/api/cms/pages?slug=about")
-      .then((response) => response.json())
-      .then((payload) => setPage(payload.page ?? null))
-      .catch(() => setPage(null));
+const text = (...values: unknown[]) => {
+  const found = values.find((value) => (typeof value === "string" && value.trim()) || typeof value === "number");
+  return found === undefined ? "" : String(found);
+};
 
-    fetch("/api/cms/testimonials")
-      .then((response) => response.json())
-      .then((payload) => {
-        if (Array.isArray(payload.items)) {
-          setCmsTestimonials(payload.items.filter((item: Record<string, unknown>) => String(item.status ?? "DRAFT").toUpperCase() === "PUBLISHED"));
-        }
-      })
-      .catch(() => setCmsTestimonials([]));
-  }, []);
+const list = (value: unknown): Props[] =>
+  (Array.isArray(value) ? value : []).filter(
+    (item): item is Props => Boolean(item) && typeof item === "object" && String((item as Props).status ?? "PUBLISHED").toUpperCase() === "PUBLISHED",
+  );
 
-  const pageBlocks = Array.isArray(page?.blocks) ? (page.blocks as Array<Record<string, unknown>>) : [];
-  const heroBlock = ((pageBlocks.find((block) => String((block.type ?? "")).replace(/[_-]+/g, "").toLowerCase() === "hero") ?? pageBlocks.find((block) => String((block.type ?? "")).replace(/[_-]+/g, "").toLowerCase() === "abouthero"))?.props as Record<string, unknown>) ?? {};
-  const capabilityBlock = (pageBlocks.find((block) => String((block.type ?? "")).replace(/[_-]+/g, "").toLowerCase() === "aboutcapabilities")?.props as Record<string, unknown>) ?? {};
-  const valuesBlock = (pageBlocks.find((block) => String((block.type ?? "")).replace(/[_-]+/g, "").toLowerCase() === "aboutvalues")?.props as Record<string, unknown>) ?? {};
-  const commitmentsBlock = (pageBlocks.find((block) => String((block.type ?? "")).replace(/[_-]+/g, "").toLowerCase() === "aboutcommitments")?.props as Record<string, unknown>) ?? {};
-  const timelineBlock = (pageBlocks.find((block) => String((block.type ?? "")).replace(/[_-]+/g, "").toLowerCase() === "abouttimeline")?.props as Record<string, unknown>) ?? {};
+const paragraphsOf = (...values: unknown[]) =>
+  values.flatMap((value) => (Array.isArray(value) ? value : [value])).map((value) => text(value)).filter(Boolean);
 
-  const capabilityItems = Array.isArray(capabilityBlock.items)
-    ? capabilityBlock.items.map((item, index: number) => {
-        const capability = typeof item === "object" && item ? (item as Record<string, unknown>) : {};
-        const iconName = String(capability.icon ?? "shield");
-        const iconMap: Record<string, React.ElementType> = { shield: Shield, zap: Zap, cloud: Cloud, code: Code2, users: Users, award: Award };
-        return {
-          icon: iconMap[iconName.toLowerCase()] ?? [Shield, Zap, Cloud, Code2, Users, Award][index % 6] ?? Shield,
-          title: typeof capability.title === "string" ? capability.title : `Capability ${index + 1}`,
-          desc: typeof capability.description === "string" ? capability.description : typeof capability.desc === "string" ? capability.desc : "",
-        };
-      })
-    : undefined;
+// Custom fields saved on an item are shown inside that item's card.
+const withFields = (item: Props, body: string) => {
+  const lines = (Array.isArray(item.customFields) ? (item.customFields as Props[]) : [])
+    .filter((field) => text(field?.label) && text(field?.value))
+    .map((field) => `${field.label}: ${field.value}`);
+  return [body, ...lines].filter(Boolean).join("\n");
+};
 
-  const valuesItems = Array.isArray(valuesBlock.items)
-    ? valuesBlock.items.map((item, index: number) => {
-        const value = typeof item === "object" && item ? (item as Record<string, unknown>) : {};
-        const iconName = String(value.icon ?? "zap");
-        const iconMap: Record<string, React.ElementType> = { zap: Zap, cpu: Cpu, eye: Eye, lock: Lock, handshake: HeartHandshake, trending: TrendingUp };
-        return {
-          icon: iconMap[iconName.toLowerCase()] ?? [Zap, Cpu, Eye, Lock, HeartHandshake, TrendingUp][index % 6] ?? Zap,
-          title: typeof value.title === "string" ? value.title : `Value ${index + 1}`,
-          desc: typeof value.description === "string" ? value.description : typeof value.desc === "string" ? value.desc : "",
-        };
-      })
-    : undefined;
+const cardsOf = (props: Props, icons: React.ElementType[]): Card[] =>
+  list(props.items)
+    .map((item) => ({ title: text(item.title, item.label, item.name), desc: withFields(item, text(item.description, item.desc)) }))
+    .filter((card) => card.title || card.desc)
+    .map((card, index) => ({ ...card, icon: icons[index % icons.length] }));
 
-  const commitmentsItems = Array.isArray(commitmentsBlock.items)
-    ? commitmentsBlock.items.map((item, index: number) => {
-        const commitment = typeof item === "object" && item ? (item as Record<string, unknown>) : {};
-        const iconName = String(commitment.icon ?? "target");
-        const iconMap: Record<string, React.ElementType> = { target: Target, users: Users, globe: Globe, lightbulb: Lightbulb };
-        return {
-          icon: iconMap[iconName.toLowerCase()] ?? [Target, Users, Globe, Lightbulb][index % 4] ?? Target,
-          title: typeof commitment.title === "string" ? commitment.title : `Commitment ${index + 1}`,
-          desc: typeof commitment.description === "string" ? commitment.description : typeof commitment.desc === "string" ? commitment.desc : "",
-        };
-      })
-    : undefined;
+const testimonialsOf = (value: unknown): Testimonial[] =>
+  list(value)
+    .map((item) => ({ name: text(item.name, item.author), role: text(item.role), text: text(item.text, item.quote), stars: Math.min(Math.max(Number(item.stars ?? 5) || 0, 0), 5) }))
+    .filter((item) => item.name && item.text);
 
-  const timelineItems = Array.isArray(timelineBlock.items)
-    ? timelineBlock.items.map((item, index: number) => {
-        const milestone = typeof item === "object" && item ? (item as Record<string, unknown>) : {};
-        const iconName = String(milestone.icon ?? "flag");
-        const iconMap: Record<string, React.ElementType> = { flag: Flag, rocket: Rocket, shield: Shield, cpu: Cpu, award: Award, layers: Layers, eye: Eye, workflow: Workflow, globe: Globe };
-        return {
-          year: typeof milestone.year === "string" || typeof milestone.year === "number" ? String(milestone.year) : `20${index + 18}`,
-          title: typeof milestone.title === "string" ? milestone.title : `Milestone ${index + 1}`,
-          icon: iconMap[iconName.toLowerCase()] ?? [Flag, Rocket, Shield, Cpu, Award, Layers, Eye, Workflow, Globe][index % 9] ?? Flag,
-          desc: typeof milestone.description === "string" ? milestone.description : typeof milestone.desc === "string" ? milestone.desc : "",
-        };
-      })
-    : undefined;
+function AboutSection({ type, props, testimonials }: { type: string; props: Props; testimonials: Testimonial[] }) {
+  const paragraphs = paragraphsOf(props.description, props.subtitle);
+  const heading: Heading = { tag: text(props.eyebrow, props.tag), title: text(props.title), subtitle: paragraphs.join("\n") };
+  const hasFields = Array.isArray(props.customFields) && props.customFields.length > 0;
+  const isEmpty = (count = 0) => !heading.title && !heading.subtitle && !count && !hasFields;
 
-  const testimonialsBlock = (pageBlocks.find((block) => String((block.type ?? "")).replace(/[_-]+/g, "").toLowerCase() === "testimonial")?.props as Record<string, unknown>) ?? {};
-  const testimonialsItems = cmsTestimonials.length > 0
-    ? cmsTestimonials.map((item) => ({
-        name: String(item.author ?? "Client"),
-        role: String(item.role ?? "Customer"),
-        text: String(item.quote ?? ""),
-        stars: 5,
-      }))
-    : Array.isArray(testimonialsBlock.items) && (testimonialsBlock.items as Array<Record<string, unknown>>).length > 0
-      ? testimonialsBlock.items.map((item) => {
-          const testimonial = typeof item === "object" && item ? (item as Record<string, unknown>) : {};
-          return {
-            name: typeof testimonial.name === "string" ? testimonial.name : "Client",
-            role: typeof testimonial.role === "string" ? testimonial.role : "Customer",
-            text: typeof testimonial.text === "string" ? testimonial.text : typeof testimonial.quote === "string" ? testimonial.quote : "",
-            stars: Number(testimonial.stars ?? 5),
-          };
-        })
-      : undefined;
+  switch (type) {
+    case "hero":
+    case "abouthero":
+      return isEmpty() ? null : <PageHero eyebrow={heading.tag} title={heading.title} description={heading.subtitle} />;
+    case "aboutcapabilities": {
+      const cards = cardsOf(props, [Shield, Zap, Cloud, Code2, Users, Award]);
+      return isEmpty(cards.length) ? null : <WhatWeDo heading={heading} items={cards} />;
+    }
+    case "aboutvalues": {
+      const cards = cardsOf(props, [Eye, Cpu, Users, Lock, HeartHandshake, TrendingUp]);
+      return isEmpty(cards.length) ? null : <WhyChooseUs heading={heading} reasons={cards} />;
+    }
+    case "aboutcommitments": {
+      const cards = cardsOf(props, [Target, Users, Globe, Lightbulb]);
+      return isEmpty(cards.length) ? null : <OurCommitment heading={heading} commitments={cards} />;
+    }
+    case "abouttimeline": {
+      const icons = [Flag, Rocket, Shield, Cpu, Award, Layers, Eye, Workflow, Globe];
+      const milestones = list(props.items)
+        .map((item, i) => ({ year: text(item.year), title: text(item.title), desc: withFields(item, text(item.description, item.desc)), icon: icons[i % icons.length] }))
+        .filter((item) => item.year || item.title);
+      return milestones.length ? <JourneyTimeline heading={heading} milestones={milestones} /> : null;
+    }
+    case "testimonial":
+    case "testimonials": {
+      const people = testimonials.length ? testimonials : testimonialsOf(props.items);
+      return people.length ? <Testimonials heading={heading} testimonials={people} /> : null;
+    }
+    case "cta": {
+      const buttons = [
+        { label: text(props.buttonText, props.label, props.ctaPrimary), href: text(props.buttonLink, props.href, props.ctaPrimaryHref) },
+        { label: text(props.secondaryButtonText, props.secondaryLabel), href: text(props.secondaryButtonLink, props.secondaryHref) },
+      ].filter((button) => button.label && button.href);
+      return isEmpty(buttons.length) ? null : <CTABanner title={heading.title} description={heading.subtitle} buttons={buttons} />;
+    }
+    case "customsection":
+      if (!props.userAdded && !list(props.items).length) {
+        return isEmpty() ? null : <TextSection tag={heading.tag} title={heading.title} paragraphs={paragraphs} />;
+      }
+  }
+  // Sections added in the CMS.
+  return <CustomSectionView props={{ ...props, description: paragraphs.join("\n\n"), subtitle: "", userAdded: true }} />;
+}
 
-  const aboutSectionTitle = getBlockProp(heroBlock, "aboutTitle", "A practical workspace for security awareness.");
-
+export default function AboutPage({ blocks, testimonials }: { blocks: AboutBlock[]; testimonials: Props[] }) {
+  const people = testimonialsOf(testimonials);
+  const types = blocks.map((block) => block.type.toLowerCase().replace(/[^a-z0-9]/g, ""));
   return (
     <>
-      <PageHero
-        eyebrow={getBlockProp(heroBlock, "eyebrow", "")}
-        title={getBlockProp(heroBlock, "title", "")}
-        description={getBlockProp(heroBlock, "description", "")}
-      />
-      <AboutUs
-        tag={getBlockProp(heroBlock, "eyebrow", "About Us")}
-        title={aboutSectionTitle}
-        description={getBlockProp(heroBlock, "description", "Phause was founded in 2018 by two security researchers who kept seeing the same pattern repeat itself: companies were spending millions on cybersecurity tools and still getting breached.")}
-        secondaryDescription={getBlockProp(heroBlock, "subtitle", "The answer became the three pillars that still define everything we build at Phause — Strengthen, Aware, Defend.")}
-        items={capabilityItems?.slice(0, 4).map((item) => ({
-          icon: item.icon,
-          label: item.title,
-        }))}
-      />
-      <WhatWeDo items={capabilityItems} />
-      <WhyChooseUs reasons={valuesItems} />
-      <OurCommitment commitments={commitmentsItems} />
-      <Testimonials testimonials={testimonialsItems} />
-      <JourneyTimeline milestones={timelineItems} />
-      <CTABanner />
+      {blocks.map((block, index) => {
+        const props = (block.props ?? {}) as Props;
+        if (props.visibility === false) return null;
+        return (
+          <FieldSlots key={block.id} source={props}>
+            <AboutSection type={types[index]} props={props} testimonials={people} />
+          </FieldSlots>
+        );
+      })}
+      {/* Testimonials saved in the CMS show even without their own section. */}
+      {people.length && !types.some((type) => type.startsWith("testimonial")) ? (
+        <Testimonials heading={{ tag: "", title: "", subtitle: "" }} testimonials={people} />
+      ) : null}
     </>
   );
 }

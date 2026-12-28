@@ -1,6 +1,6 @@
 "use client";
 
-import { FriendlyField, FriendlyItemFields } from "@/components/cms/friendly-fields";
+import { FriendlyField, FriendlyItemFields, CustomFieldsEditor } from "@/components/cms/friendly-fields";
 import { FormsManager } from "@/components/cms/forms-manager";
 
 import Image from "next/image";
@@ -250,6 +250,13 @@ export function PageSectionEditor({ page, blocks, media }: { page: { id: string;
     setDirty(true);
   };
 
+  // A custom field with no value is dropped on save; clearing the value deletes it.
+  const withoutEmptyFields = (entry: unknown) => {
+    const record = entry as Record<string, unknown>;
+    if (!record || !Array.isArray(record.customFields)) return record;
+    return { ...record, customFields: (record.customFields as Array<{ value?: string }>).filter((field) => field?.value?.trim()) };
+  };
+
   const save = async () => {
     setSaving(true);
     setToast(null);
@@ -271,7 +278,8 @@ export function PageSectionEditor({ page, blocks, media }: { page: { id: string;
         type: String(section.type).toLowerCase(),
         order: index,
         props: {
-          ...section.props,
+          ...withoutEmptyFields(section.props),
+          ...(Array.isArray(section.props.items) ? { items: section.props.items.map(withoutEmptyFields) } : {}),
           position: Number(section.props.position ?? index),
           visibility: section.props.visibility !== false,
         },
@@ -297,7 +305,7 @@ export function PageSectionEditor({ page, blocks, media }: { page: { id: string;
       setPageVersion(saved.page.version);
       setSections(saved.page.blocks.map((block) => normalizeBlockRecord(block)));
       initialRef.current = saved.page.blocks.map((block) => normalizeBlockRecord(block));
-      setDirty(false);
+      setDirty(false); window.dispatchEvent(new Event("cms-saved"));
       window.localStorage.setItem("phause:cms-page-updated", String(Date.now()));
       setToast({ type: "success", message: `✅ ${page.title} page updated successfully` });
       router.refresh();
@@ -328,7 +336,7 @@ export function PageSectionEditor({ page, blocks, media }: { page: { id: string;
     setDirty(true);
   };
 
-  const knownSectionFields = new Set(["title", "subtitle", "description", "buttonText", "buttonLink", "secondaryButtonText", "secondaryButtonLink", "eyebrow", "image", "visibility", "position", "items", "details", "ctaPrimary", "ctaPrimaryHref", "ctaSecondary", "ctaSecondaryHref"]);
+  const knownSectionFields = new Set(["title", "subtitle", "description", "buttonText", "buttonLink", "secondaryButtonText", "secondaryButtonLink", "eyebrow", "image", "visibility", "position", "items", "details", "ctaPrimary", "ctaPrimaryHref", "ctaSecondary", "ctaSecondaryHref", "customFields", "userAdded"]);
 
   return (
     <div className="space-y-6">
@@ -345,7 +353,7 @@ export function PageSectionEditor({ page, blocks, media }: { page: { id: string;
       {sections.map((section, index) => {
         const props = section.props;
         const items = normalizeEditableSectionItems(String(section.type), props.items);
-        const unknownEntries = Object.entries(props).filter(([key]) => !knownSectionFields.has(key) && key !== "id" && !key.startsWith("_"));
+        const unknownEntries = Object.entries(props).filter(([key]) => !knownSectionFields.has(key) && key !== "id" && !key.startsWith("_") && !(props.userAdded && key === "variant"));
         return (
           <div key={section.id} className="rounded-3xl border border-white/10 bg-slate-900/80 p-6">
             <div className="mb-5 flex items-center justify-between"><div><div className="text-xs uppercase tracking-[0.22em] text-cyan-300">{section.type}</div><h3 className="mt-1 text-lg font-bold text-white">Section {index + 1}</h3></div>
@@ -365,6 +373,10 @@ export function PageSectionEditor({ page, blocks, media }: { page: { id: string;
               <label className="text-sm text-slate-300">Position<input type="number" value={Number(props.position ?? index)} onChange={(event) => updateSection(section.id, { position: Number(event.target.value) })} className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-white" /></label>
 
               {unknownEntries.map(([key, value]) => (<FriendlyField key={key} name={key} value={value} wide onChange={(next) => updateSection(section.id, { [key]: next })} />))}
+
+              <div className="md:col-span-2">
+                <CustomFieldsEditor placement value={props.customFields} onChange={(next) => updateSection(section.id, { customFields: next })} />
+              </div>
 
               {(Array.isArray(props.items) || items.length > 0) ? (
                 <div className="md:col-span-2 rounded-2xl border border-cyan-500/20 p-4">
@@ -389,6 +401,8 @@ export function PageSectionEditor({ page, blocks, media }: { page: { id: string;
           </div>
         );
       })}
+
+      <button type="button" onClick={() => { const stamp = Date.now(); setSections((current) => [...current, { id: `new-${stamp}`, type: "customsection", order: current.length, props: { title: "New section", description: "", userAdded: true, items: [], variant: `custom-${stamp}`, visibility: true, position: current.length + 100, customFields: [] } }]); setDirty(true); }} className="w-full rounded-2xl border border-dashed border-cyan-400/50 px-4 py-4 font-semibold text-cyan-200">+ Add new section</button>
 
       <PageMenuFields page={page} draft={draft} setDraft={setDraft} markChanged={() => setDirty(true)} />
 

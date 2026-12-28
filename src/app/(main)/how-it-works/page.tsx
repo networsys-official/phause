@@ -1,3 +1,4 @@
+import { CustomContent } from "@/features/cms/custom-content";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,20 +9,19 @@ async function loadPage() {
 }
 export async function generateMetadata(): Promise<Metadata> { const page = await loadPage(); return { title: page?.seo?.title ?? "How It Works", description: page?.seo?.description ?? undefined }; }
 
-function cmsText(node: unknown, out: string[] = []): string[] { if (typeof node === "string") { if (node.trim()) out.push(node.trim()); } else if (Array.isArray(node)) node.forEach((item) => cmsText(item, out)); else if (node && typeof node === "object") Object.values(node).forEach((item) => cmsText(item, out)); return out; }
-
 export default async function HowItWorksPage() {
   const page = await loadPage();
   if (!page) notFound();
-  const blocks = page.blocks.map((block) => ({ type: block.type, props: block.props as Record<string, unknown> }));
+  const blocks = page.blocks.filter((block) => { const props = block.props as Record<string, unknown>; return !props.userAdded && props.visibility !== false; }).map((block) => ({ type: block.type, props: block.props as Record<string, unknown> }));
   const compact = (value: string) => value.replace(/[^a-z]/gi, "").toLowerCase();
   const hero = (blocks.find((block) => compact(block.type) === "hero")?.props ?? {}) as Record<string, unknown>;
-  const features = blocks.flatMap((block) => Array.isArray(block.props.items) ? block.props.items as unknown[] : []);
+  const features = blocks.flatMap((block) => Array.isArray(block.props.items) ? (block.props.items as Array<Record<string, unknown>>).filter((item) => String(item?.status ?? "PUBLISHED").toUpperCase() === "PUBLISHED") as unknown[] : []);
   const cta = (blocks.find((block) => compact(block.type) === "cta")?.props ?? {}) as Record<string, unknown>;
+  const rich = blocks.find((block) => compact(block.type) === "richtext")?.props;
+  const featuresTitle = blocks.find((block) => Array.isArray(block.props.items))?.props.title;
   const value = (item: unknown, fallback = "") => typeof item === "string" ? item : fallback;
   return (
     <main className="overflow-hidden bg-[#081522] text-white">
-      <div className="sr-only">{cmsText(blocks.map((block) => block.props)).join(" ")}</div>
       <section className="relative overflow-hidden pb-20 pt-32 md:pb-28 md:pt-40">
         <div className="mx-auto max-w-7xl px-6">
           {value(hero.eyebrow) ? <p className="mb-5 text-sm font-bold uppercase tracking-[0.28em] text-cyan-400">{value(hero.eyebrow)}</p> : null}
@@ -31,6 +31,7 @@ export default async function HowItWorksPage() {
       </section>
       <section className="relative py-20 md:py-28">
         <div className="mx-auto max-w-7xl px-6">
+          {value(featuresTitle) ? <h2 className="mb-10 text-3xl font-black md:text-4xl">{value(featuresTitle)}</h2> : null}
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {features.map((raw, index) => {
               const item = raw as Record<string, unknown>;
@@ -54,6 +55,12 @@ export default async function HowItWorksPage() {
           </div>
         </div>
       </section>
+      {rich && (value(rich.title) || value(rich.content)) ? (
+        <section className="mx-auto max-w-7xl px-6 pb-10">
+          {value(rich.title) ? <h2 className="text-2xl font-bold">{value(rich.title)}</h2> : null}
+          {value(rich.content) ? <p className="mt-3 max-w-3xl whitespace-pre-line leading-7 text-slate-300">{value(rich.content)}</p> : null}
+        </section>
+      ) : null}
       {value(cta.title) ? (
         <section className="py-20 md:py-28">
           <div className="mx-auto max-w-7xl px-6">
@@ -68,6 +75,7 @@ export default async function HowItWorksPage() {
           </div>
         </section>
       ) : null}
+      <CustomContent blocks={page.blocks} />
     </main>
   );
 }
