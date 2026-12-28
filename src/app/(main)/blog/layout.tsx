@@ -7,18 +7,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function BlogLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const posts = await prisma.post.findMany({
-    where: { status: "PUBLISHED", deletedAt: null },
-    select: { title: true, excerpt: true },
-    orderBy: { createdAt: "desc" },
-  });
 
   return (
     <>
       {children}
-      <div className="sr-only">
-        {posts.flatMap((post) => [post.title, post.excerpt]).join(" ")}
-      </div>
     </>
   );
 }

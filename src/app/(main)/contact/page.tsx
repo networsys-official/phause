@@ -12,15 +12,6 @@ async function loadPage() {
     },
   });
 }
-function cmsText(node: unknown, out: string[] = []): string[] {
-  if (typeof node === "string") {
-    if (node.trim()) out.push(node.trim());
-  } else if (Array.isArray(node))
-    node.forEach((item) => cmsText(item, out));
-  else if (node && typeof node === "object")
-    Object.values(node).forEach((item) => cmsText(item, out));
-  return out;
-}
 export async function generateMetadata(): Promise<Metadata> {
   const page = await loadPage();
   return {
@@ -30,15 +21,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 export default async function ContactPage() {
   const page = await loadPage();
-  const form = await prisma.form.findFirst({
-    where: { slug: "contact-form", status: "PUBLISHED", deletedAt: null },
-  });
   return (
     <>
       <LegacyContactPage /><CustomContent blocks={page?.blocks} />
-      <div className="sr-only">
-        {cmsText([page?.blocks.map((block) => block.props), form?.fields]).join(" ")}
-      </div>
     </>
   );
 }

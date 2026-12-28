@@ -55,11 +55,6 @@ export default async function BlogDetailPage({
     notFound();
   }
 
-  const plainContent = post.content
-    .map((paragraph) => paragraph.replace(/<[^>]+>/g, " ").replace(/&[a-z0-9#]+;/gi, " ").replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-    .join(" ")
-    .replace(/\s+([.,])/g, "$1");
 
   const relatedPosts = blogPosts
     .filter(
@@ -213,8 +208,6 @@ export default async function BlogDetailPage({
           </div>
         </section>
       )}
-
-      <div className="sr-only">{plainContent}</div>
     </main>
   );
 }
