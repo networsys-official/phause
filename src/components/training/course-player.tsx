@@ -321,7 +321,6 @@ const displayPhase = isExpired ? "expired" : phase;
         courseTitle: course.title || course.name,
         completionDate: new Date().toLocaleDateString("en-GB"),
         score,
-        passingMarks: course.passingMarks,
         certificateId,
         organizationName,
         logoUrl: certificateBranding?.logo,

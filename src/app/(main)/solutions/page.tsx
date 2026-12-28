@@ -10,12 +10,13 @@ export async function generateMetadata(): Promise<Metadata> { const page = await
 export default async function SolutionsPage() {
   const page = await loadPage();
   if (!page) notFound();
-  const blocks = page.blocks.filter((block) => !(block.props as Record<string, unknown>).userAdded).map((block) => ({ type: block.type, props: block.props as Record<string, unknown> }));
+  const blocks = page.blocks.filter((block) => { const props = block.props as Record<string, unknown>; return !props.userAdded && props.visibility !== false; }).map((block) => ({ type: block.type, props: block.props as Record<string, unknown> }));
   const compact = (value: string) => value.replace(/[^a-z]/gi, "").toLowerCase();
   const hero = (blocks.find((block) => compact(block.type) === "hero")?.props ?? {}) as Record<string, unknown>;
-  const features = blocks.flatMap((block) => Array.isArray(block.props.items) ? block.props.items as unknown[] : []);
+  const features = blocks.flatMap((block) => Array.isArray(block.props.items) ? (block.props.items as Array<Record<string, unknown>>).filter((item) => String(item?.status ?? "PUBLISHED").toUpperCase() === "PUBLISHED") as unknown[] : []);
   const rich = blocks.find((block) => compact(block.type) === "richtext")?.props as Record<string, unknown> | undefined;
   const cta = (blocks.find((block) => compact(block.type) === "cta")?.props ?? {}) as Record<string, unknown>;
+  const featuresTitle = blocks.find((block) => Array.isArray(block.props.items))?.props.title;
   const value = (item: unknown, fallback = "") => typeof item === "string" ? item : fallback;
   return (
     <main className="overflow-hidden bg-[#081522] text-white">
@@ -29,6 +30,7 @@ export default async function SolutionsPage() {
       </section>
       <section className="relative py-20 md:py-28">
         <div className="mx-auto max-w-7xl px-6">
+          {value(featuresTitle) ? <h2 className="mb-10 text-3xl font-black md:text-4xl">{value(featuresTitle)}</h2> : null}
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {features.map((raw, index) => {
               const item = raw as Record<string, unknown>;

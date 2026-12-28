@@ -858,12 +858,14 @@ export async function getNavigationConfig() {
       const dedupedVisibleItems: VisibleNavigationItem[] = [];
       const seenPageIds = new Set<string>();
       const seenHrefs = new Set<string>();
+      // A dropdown heading may share its link with another menu item, so it is never a duplicate.
+      const dropdownIds = new Set(visibleItems.map((item) => item.parentId).filter(Boolean));
       for (const item of visibleItems.sort((left, right) => left.position - right.position)) {
         const scope = item.parentId ?? "root";
         const scopedPageId = item.pageId ? `${scope}:${item.pageId}` : null;
         const scopedHref = `${scope}:${item.href}`;
         if (scopedPageId && seenPageIds.has(scopedPageId)) continue;
-        if (seenHrefs.has(scopedHref)) continue;
+        if (seenHrefs.has(scopedHref) && !dropdownIds.has(item.id)) continue;
         if (scopedPageId) seenPageIds.add(scopedPageId);
         seenHrefs.add(scopedHref);
         dedupedVisibleItems.push(item);
