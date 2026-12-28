@@ -1,3 +1,4 @@
+import { CustomContent } from "@/features/cms/custom-content";
 import type { Metadata } from "next";
 import { prisma } from "@/infrastructure/database/prisma";
 import LegacyAboutPage from "./../legacy-routes/about";
@@ -31,7 +32,7 @@ export default async function AboutPage() {
   const page = await loadPage();
   return (
     <>
-      <LegacyAboutPage />
+      <LegacyAboutPage /><CustomContent blocks={page?.blocks} />
       <div className="sr-only">
         {cmsText(page?.blocks.map((block) => block.props)).join(" ")}
       </div>

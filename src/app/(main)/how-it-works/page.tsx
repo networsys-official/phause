@@ -1,3 +1,4 @@
+import { CustomContent } from "@/features/cms/custom-content";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,7 +14,7 @@ function cmsText(node: unknown, out: string[] = []): string[] { if (typeof node 
 export default async function HowItWorksPage() {
   const page = await loadPage();
   if (!page) notFound();
-  const blocks = page.blocks.map((block) => ({ type: block.type, props: block.props as Record<string, unknown> }));
+  const blocks = page.blocks.filter((block) => !(block.props as Record<string, unknown>).userAdded).map((block) => ({ type: block.type, props: block.props as Record<string, unknown> }));
   const compact = (value: string) => value.replace(/[^a-z]/gi, "").toLowerCase();
   const hero = (blocks.find((block) => compact(block.type) === "hero")?.props ?? {}) as Record<string, unknown>;
   const features = blocks.flatMap((block) => Array.isArray(block.props.items) ? block.props.items as unknown[] : []);
@@ -68,6 +69,7 @@ export default async function HowItWorksPage() {
           </div>
         </section>
       ) : null}
+      <CustomContent blocks={page.blocks} />
     </main>
   );
 }

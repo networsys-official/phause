@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { CustomSectionView, FieldList } from "@/features/cms/custom-content";
 
 import { DynamicForm } from "@/components/cms/DynamicForm";
 import { parsePublicFormFields } from "@/features/cms/public-form";
@@ -358,7 +359,8 @@ function renderNestedCmsValues(value: unknown, keyPrefix: string): React.ReactNo
   }
   if (value && typeof value === "object") {
     const entry = value as Record<string, unknown>;
-    return <div className="mt-3 space-y-2">{Object.entries(entry).map(([key, nested]) => {
+    if (entry.userAdded === true) return null;
+    return <div className="mt-3 space-y-2">{Object.entries(entry).filter(([key]) => key !== "customFields").map(([key, nested]) => {
       const heading = /^(title|headline|heading|name|category|question|label)$/i.test(key);
       const rendered = renderNestedCmsValues(nested, key);
       if (!rendered) return null;
@@ -388,6 +390,7 @@ function renderCustomSection(block: DynamicCmsBlock) {
                   <h3 className="text-xl font-bold text-white">{getString(entry.category, getString(entry.title, `Item ${index + 1}`))}</h3>
                   {getString(entry.description) ? <p className="mt-3 leading-7 text-slate-300">{getString(entry.description)}</p> : null}
                   {articles.length ? <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-slate-300">{articles.map((article, articleIndex) => <li key={articleIndex}>{String(article)}</li>)}</ul> : null}
+                  <FieldList fields={entry.customFields} />
                   {getString(entry.headline) ? <p className="mt-3 text-sm font-semibold text-cyan-200">{getString(entry.headline)}</p> : null}
                   {getString(entry.workflowsHeading) ? <p className="mt-5 text-xs font-bold uppercase tracking-wider text-cyan-300">{getString(entry.workflowsHeading)}</p> : null}
                   {Array.isArray(entry.workflows) ? <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-300">{entry.workflows.map((workflow, workflowIndex) => <li key={workflowIndex}>{String(workflow)}</li>)}</ul> : null}
@@ -402,6 +405,43 @@ function renderCustomSection(block: DynamicCmsBlock) {
       </div>
     </section>
   );
+}
+
+function DynamicBlock({ block, forms }: { block: DynamicCmsBlock; forms: ReadonlyMap<string, { name: string; fields: unknown }> }) {
+        const blockType = block.type.toLowerCase().replace(/[^a-z0-9]/g, "");
+        switch (blockType) {
+          case "hero":
+            return <div>{renderTitleBlock(block)}</div>;
+          case "features":
+            return <div>{renderFeatureList(block)}</div>;
+          case "services":
+            return <div>{renderServiceList(block)}</div>;
+          case "pricing":
+            return <div>{renderPricingBlock(block)}</div>;
+          case "faq":
+            return <div>{renderFaqBlock(block)}</div>;
+          case "gallery":
+            return <div>{renderGalleryBlock(block)}</div>;
+          case "stats":
+            return <div>{renderStatsBlock(block)}</div>;
+          case "team":
+            return <div>{renderTeamBlock(block)}</div>;
+          case "testimonials":
+            return <div>{renderTestimonialBlock(block)}</div>;
+          case "contact":
+            return <div>{renderContactBlock(block)}</div>;
+          case "form":
+            return <div>{renderFormBlock(block, forms)}</div>;
+          case "richtext":
+            return <div>{renderRichTextBlock(block)}</div>;
+          case "cta":
+          case "ctabutton":
+            return <div>{renderCtaBlock(block)}</div>;
+          case "customsection":
+            return <div>{renderCustomSection(block)}</div>;
+          default:
+            return <div>{renderCustomSection(block)}</div>;
+        }
 }
 
 export async function DynamicPageRenderer({ page }: { page: DynamicCmsPage }) {
@@ -427,41 +467,14 @@ export async function DynamicPageRenderer({ page }: { page: DynamicCmsPage }) {
     <main className="w-full overflow-hidden pb-20 pt-24 text-white">
       {blocks.map((block) => {
         const blockKey = block.id ?? `${page.slug}-${block.type}-${block.order}`;
-        const blockType = block.type.toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (block.props.userAdded === true) return <CustomSectionView key={blockKey} props={block.props} />;
+        // Custom-section cards already show their own item fields.
+        const kind = block.type.toLowerCase().replace(/[^a-z0-9]/g, "");
+        const extra = { title: block.props.title, customFields: block.props.customFields, items: kind === "customsection" ? [] : block.props.items };
+        const hasExtra = block.props.visibility !== false && [block.props, ...(Array.isArray(extra.items) ? extra.items : [])].some((entry) => Array.isArray((entry as Record<string, unknown> | null)?.customFields) && ((entry as Record<string, unknown>).customFields as unknown[]).length > 0);
+        if (hasExtra) return <div key={blockKey}><DynamicBlock block={block} forms={publishedForms} /><CustomSectionView props={extra} /></div>;
 
-        switch (blockType) {
-          case "hero":
-            return <div key={blockKey}>{renderTitleBlock(block)}</div>;
-          case "features":
-            return <div key={blockKey}>{renderFeatureList(block)}</div>;
-          case "services":
-            return <div key={blockKey}>{renderServiceList(block)}</div>;
-          case "pricing":
-            return <div key={blockKey}>{renderPricingBlock(block)}</div>;
-          case "faq":
-            return <div key={blockKey}>{renderFaqBlock(block)}</div>;
-          case "gallery":
-            return <div key={blockKey}>{renderGalleryBlock(block)}</div>;
-          case "stats":
-            return <div key={blockKey}>{renderStatsBlock(block)}</div>;
-          case "team":
-            return <div key={blockKey}>{renderTeamBlock(block)}</div>;
-          case "testimonials":
-            return <div key={blockKey}>{renderTestimonialBlock(block)}</div>;
-          case "contact":
-            return <div key={blockKey}>{renderContactBlock(block)}</div>;
-          case "form":
-            return <div key={blockKey}>{renderFormBlock(block, publishedForms)}</div>;
-          case "richtext":
-            return <div key={blockKey}>{renderRichTextBlock(block)}</div>;
-          case "cta":
-          case "ctabutton":
-            return <div key={blockKey}>{renderCtaBlock(block)}</div>;
-          case "customsection":
-            return <div key={blockKey}>{renderCustomSection(block)}</div>;
-          default:
-            return <div key={blockKey}>{renderCustomSection(block)}</div>;
-        }
+        return <DynamicBlock key={blockKey} block={block} forms={publishedForms} />;
       })}
       {renderNestedCmsValues(page, "page")}
     </main>

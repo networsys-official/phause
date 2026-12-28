@@ -1,3 +1,4 @@
+import { CustomContent } from "@/features/cms/custom-content";
 import type { Metadata } from "next";
 import { prisma } from "@/infrastructure/database/prisma";
 import LegacyContactPage from "./../legacy-routes/contact";
@@ -34,7 +35,7 @@ export default async function ContactPage() {
   });
   return (
     <>
-      <LegacyContactPage />
+      <LegacyContactPage /><CustomContent blocks={page?.blocks} />
       <div className="sr-only">
         {cmsText([page?.blocks.map((block) => block.props), form?.fields]).join(" ")}
       </div>
