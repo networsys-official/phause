@@ -1,5 +1,6 @@
 
 import { jsPDF } from "jspdf";
+import { toBrandingProxyUrl } from "@/features/training/certificate-branding";
 
 export type CertificateData = {
   employeeName: string;
@@ -54,8 +55,12 @@ async function loadCertificateImage(
 
 export async function generateCertificate(data: CertificateData) {
   const [logo, signature] = await Promise.all([
-    loadCertificateImage(data.logoUrl),
-    loadCertificateImage(data.signatureUrl),
+    loadCertificateImage(
+      data.logoUrl ? toBrandingProxyUrl(data.logoUrl) : "/logo/phause-logo.png",
+    ),
+    loadCertificateImage(
+      data.signatureUrl ? toBrandingProxyUrl(data.signatureUrl) : undefined,
+    ),
   ]);
 
   const pdf = new jsPDF({
@@ -307,6 +312,13 @@ export async function generateCertificate(data: CertificateData) {
       undefined,
       "FAST",
     );
+  } else {
+    pdf.setTextColor(...navy);
+    pdf.setFont("times", "italic");
+    pdf.setFontSize(22);
+    pdf.text("Phause", signatureX + signatureWidth / 2, 174, {
+      align: "center",
+    });
   }
 
   pdf.setDrawColor(...gold);
